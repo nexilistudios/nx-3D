@@ -8,7 +8,7 @@
     # GitHub archives carry no submodules, so the flake fetches them itself.
     # After bumping a submodule, update its rev here and run `nix flake lock`.
     nexilis = {
-      url = "github:nexilistudios/nexilis/10a04799b2cfe37ab1c8f1bbb6aa45b795196c0a";
+      url = "github:nexilistudios/nexilis/2f0e848787a00259200af8b19c5c9a5506b32ce9";
       flake = false;
     };
     spear = {

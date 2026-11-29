@@ -35,6 +35,12 @@ in
     udpPort = portOption 54201 "UDP port for gameplay traffic.";
     tcpSessionPort = portOption 54202 "TCP port for sessions.";
 
+    authMode = lib.mkOption {
+      type = lib.types.enum [ "password_protected" "default" "tls" ];
+      default = "password_protected";
+      description = "Connection mode: password-protected plaintext, open plaintext, or passwordless TLS.";
+    };
+
     tlsCertificateFile = lib.mkOption {
       type = lib.types.str;
       default = "/var/lib/nx3dServer/tls/server.crt";
@@ -78,7 +84,7 @@ in
 
         # The server shuts down cleanly on SIGTERM.
         serviceConfig = {
-          ExecStart = utils.escapeSystemdExecArgs [
+          ExecStart = utils.escapeSystemdExecArgs ([
             (lib.getExe server.package)
             "--tcp-port"
             server.tcpPort
@@ -86,15 +92,16 @@ in
             server.udpPort
             "--tcp-session-port"
             server.tcpSessionPort
+            "--auth-mode"
+            server.authMode
+          ] ++ lib.optionals (server.authMode == "tls") [
             "--tls-cert"
             server.tlsCertificateFile
             "--tls-key"
             server.tlsPrivateKeyFile
             "--tls-pin-file"
             server.tlsPinFile
-          ];
-          # The server generates its TLS identity on first start; keep it
-          # writable across restarts despite ProtectSystem=strict.
+          ]);
           StateDirectory = "nx3dServer";
           WorkingDirectory = "/var/lib/nx3dServer";
           DynamicUser = true;

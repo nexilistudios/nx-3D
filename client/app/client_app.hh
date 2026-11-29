@@ -2,6 +2,7 @@
 #define NX3D_CLIENT_APP_CLIENT_APP_HH
 
 #include <client/gamemode/game_mode.hh>
+#include <nexilis/server/authentication_mode.hh>
 #include <client/audio/voice_pack.hh>
 #include <client/crosshair/crosshair.hh>
 #include <client/ui/ui.hh>
@@ -93,6 +94,7 @@ public:
     ClientApp(const std::string& initialServerAddress, const std::string& initialUsername,
               bool connectOnStart, bool previewMap = false,
               bool editMap = false, const std::string& mapPath = "",
+              nexilis::server::AuthenticationMode authenticationMode = nexilis::server::AuthenticationMode::password_protected,
               const std::string& serverPublicKeyPin = "");
     ~ClientApp();
 
@@ -166,7 +168,7 @@ public:
 
     // --- Networking ---------------------------------------------------------
     std::string serverAddress;
-    /// SHA-256 pin of the server public key required by Boost TCP TLS.
+    nexilis::server::AuthenticationMode authenticationMode;
     std::string serverPublicKeyPin;
     nexilis::ProtocolManager protocol_manager;
     nexilis::client::ClientAPI client_api;

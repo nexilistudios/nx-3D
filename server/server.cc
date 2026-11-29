@@ -23,6 +23,7 @@
 
 #include <shared/gamemode.hh>
 #include <shared/brush_map.hh>
+#include <shared/network_auth.hh>
 #include <shared/network_ports.hh>
 #include <shared/network_tls.hh>
 #include <shared/player_rules.hh>
@@ -33,7 +34,6 @@
 #include <functional>
 #include <iostream>
 #include <pthread.h>
-#include <string_view>
 
 namespace
 {
@@ -62,14 +62,16 @@ int main(int argc, char* argv[])
         return 1;
     }
 
+    nexilis::server::AuthenticationMode authenticationMode;
     nx3d::TlsOptions tlsOptions;
     try
     {
+        authenticationMode = nx3d::parseAuthenticationMode(argc, argv);
         tlsOptions = nx3d::parseTlsOptions(argc, argv);
     }
     catch (const std::invalid_argument& error)
     {
-        std::cerr << "Invalid TLS option: " << error.what() << std::endl;
+        std::cerr << "Invalid server option: " << error.what() << std::endl;
         return 1;
     }
 
@@ -79,13 +81,17 @@ int main(int argc, char* argv[])
     SignalHandler signal_handler;
 
     ServerConfig server_config;
-    server_config.setMode(AuthenticationMode::password_protected);
-    server_config.setPassphrase("password");
+    server_config.setMode(authenticationMode);
+    if (authenticationMode != AuthenticationMode::tls)
+        server_config.setTls(false);
+    if (authenticationMode == AuthenticationMode::password_protected)
+    {
+        server_config.setPassphrase("password");
+        // Each client has a fresh account ID; the shared password is its credential.
+        server_config.setAccountAuthenticator([](std::string_view account, std::string_view credential)
+                                              { return !account.empty() && credential == "password"; });
+    }
     server_config.setRootPassword("root");
-    // The game has no account database. Each client uses a fresh session ID;
-    // the existing shared password remains the credential for joining.
-    server_config.setAccountAuthenticator([](std::string_view account, std::string_view credential)
-                                          { return !account.empty() && credential == "password"; });
     // Leave room for movement plus firing, audio, and menu commands without
     // relaxing the server's separate movement-speed validation.
     server_config.setMaxCommandRate(180.0f);
@@ -97,21 +103,21 @@ int main(int argc, char* argv[])
     limits.setMaxShootingRate(nx3d::kMaxShootingRate);
     limits.setMaxDamagePerShot(nx3d::kMaxDamagePerShot);
 
-    try
+    if (authenticationMode == AuthenticationMode::tls)
     {
-        // Nexilis Boost TCP uses certificate-based TLS: refuse to start without
-        // a usable server identity instead of accepting connections that fail
-        // the handshake. The first run generates and persists a self-signed one.
-        const auto identity = nx3d::server::loadOrCreateTlsIdentity(tlsOptions);
-        server_config.setTlsIdentity(identity.certificatePem, identity.privateKeyPem);
-        if (identity.generated)
-            std::cout << "[TLS] Generated server identity at " << tlsOptions.certificatePath << std::endl;
-        std::cout << "[TLS] Server public key pin: " << identity.publicKeySha256 << std::endl;
-    }
-    catch (const std::exception& error)
-    {
-        std::cerr << "Unable to configure TLS: " << error.what() << std::endl;
-        return 1;
+        try
+        {
+            const auto identity = nx3d::server::loadOrCreateTlsIdentity(tlsOptions);
+            server_config.setTlsIdentity(identity.certificatePem, identity.privateKeyPem);
+            if (identity.generated)
+                std::cout << "[TLS] Generated server identity at " << tlsOptions.certificatePath << std::endl;
+            std::cout << "[TLS] Server public key pin: " << identity.publicKeySha256 << std::endl;
+        }
+        catch (const std::exception& error)
+        {
+            std::cerr << "Unable to configure TLS: " << error.what() << std::endl;
+            return 1;
+        }
     }
 
     namespace gamemode = nx3d::server::gamemode;
@@ -153,10 +159,8 @@ int main(int argc, char* argv[])
 
     nexilis::ProtocolManager protocolManager;
 
-    // Boost TCP authenticates the password-protected session with a pinned TLS
-    // certificate. The local Nexilis patch allows gameplay UDP alongside it;
-    // datagrams carry the per-session token MAC. Movement input uses the
-    // reliable game session so dropped datagrams cannot stop server movement.
+    // Accept clients without a join credential. UDP gameplay datagrams still
+    // carry the per-session token MAC; movement uses reliable TCP.
     auto boostTCPServer =
             protocolManager.createProtocol<nxboost::TCPServer>(server_config);
     boostTCPServer.start();

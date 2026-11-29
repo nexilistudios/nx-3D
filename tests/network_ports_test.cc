@@ -1,3 +1,4 @@
+#include <shared/network_auth.hh>
 #include <shared/network_ports.hh>
 
 #include <cstddef>
@@ -30,6 +31,52 @@ int main()
         require(ports.tcp == 54200, "Default TCP authentication port changed");
         require(ports.udp == 54201, "Default UDP port changed");
         require(ports.tcpSession == 54202, "Default TCP session port changed");
+        require(nx3d::parseAuthenticationMode(1, arguments) ==
+                        nexilis::server::AuthenticationMode::password_protected,
+                "Default authentication mode must require a password");
+    }
+
+    {
+        char option[] = "--auth-mode";
+        char value[] = "password_protected";
+        char* arguments[] = {program, option, value};
+        require(nx3d::parseAuthenticationMode(3, arguments) ==
+                        nexilis::server::AuthenticationMode::password_protected,
+                "Password-protected authentication mode was not parsed");
+    }
+
+    {
+        char option[] = "--auth-mode";
+        char value[] = "default";
+        char* arguments[] = {program, option, value};
+        require(nx3d::parseAuthenticationMode(3, arguments) ==
+                        nexilis::server::AuthenticationMode::default_mode,
+                "Open authentication mode was not parsed");
+    }
+
+    {
+        char option[] = "--auth-mode";
+        char value[] = "tls";
+        char* arguments[] = {program, option, value};
+        require(nx3d::parseAuthenticationMode(3, arguments) ==
+                        nexilis::server::AuthenticationMode::tls,
+                "TLS authentication mode was not parsed");
+    }
+
+    {
+        char option[] = "--auth-mode";
+        char value[] = "empty";
+        char* arguments[] = {program, option, value};
+        bool rejected = false;
+        try
+        {
+            nx3d::parseAuthenticationMode(3, arguments);
+        }
+        catch (const std::invalid_argument&)
+        {
+            rejected = true;
+        }
+        require(rejected, "The rejecting empty mode must not be a server option");
     }
 
     {

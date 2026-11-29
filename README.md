@@ -37,7 +37,7 @@ The script configures and builds in `build-tests`, then runs all registered game
 
 The **Tests** GitHub Actions workflow runs the full suite on pushes and pull requests. To start it manually, choose **Tests** in the Actions tab and select **Run workflow**, or run `gh workflow run tests.yml`. It uses the submodule revisions recorded in this repository.
 
-The default build compiles Nexilis from the checked-out submodule in the same build as its consumers. Rebuild after updating submodules: newer Nexilis headers with an older `libnexilis.so` can corrupt the client event queues and crash on damage/death messages. Restart all running clients and servers after rebuilding. The server explicitly admits authenticated game clients to its default rooms and to rooms created by other clients.
+The default build compiles Nexilis from the checked-out submodule in the same build as its consumers. Rebuild after updating submodules: newer Nexilis headers with an older `libnexilis.so` can corrupt the client event queues and crash on damage/death messages. Restart all running clients and servers after rebuilding. The server explicitly admits connected game clients to its default rooms and to rooms created by other clients.
 
 Standalone `cmake -S client -B client/build` and `cmake -S server -B server/build` builds also compile their own matching Nexilis library. For a server-only root build, pass `-DNX3D_BUILD_CLIENT=OFF`; disable regression tests with `-DBUILD_TESTING=OFF` if GLM is unavailable. Packagers can opt into an external package with `-DNX3D_USE_SYSTEM_NEXILIS=ON -DNexilis_DIR=/path/to/package`, provided its headers and library match. Installed builds pass `-DNX3D_DATA_DIR=/path/to/data` to compile in the directory holding `assets/` instead of the source tree; for the client it also holds `spear/` with Spear's `assets/` and `shaders/`. The Nix packages do this and build Nexilis in-tree.
 
@@ -48,7 +48,7 @@ Run the server first, then the client in another terminal:
 ./build/client/nx_3D_client
 ```
 
-The server listens on TCP 54200 for authentication, UDP 54201 for gameplay, and TCP 54202 for the game session. The password-protected session is established over pinned TLS Boost TCP. Movement input uses the game session TCP connection so the server receives it reliably; other latency-sensitive gameplay datagrams use the authenticated session token over UDP. The server updates movement at 90 Hz and remains authoritative over player positions and speed. To run a server on different ports, pass all three values:
+The server listens on TCP 54200 for initial connections, UDP 54201 for gameplay, and TCP 54202 for the game session. By default, clients use the shared join password `password` over plaintext TCP; no certificate or public key pin is needed. Gameplay datagrams use a per-session token. Movement input uses the game session TCP connection so the server receives it reliably. The server updates movement at 90 Hz and remains authoritative over player positions and speed. To run a server on different ports, pass all three values:
 
 The client predicts its own camera movement between server updates and eases small corrections when fresh positions arrive. Other players' rendered positions and facing are smoothed between updates; respawns and large teleports appear immediately.
 
@@ -59,7 +59,7 @@ The client predicts its own camera movement between server updates and eases sma
   --tcp-session-port 55202
 ```
 
-Clients connecting to that server need its authentication TCP and gameplay UDP ports. The session TCP port does not need a client argument because the server sends it to the client during authentication:
+Clients connecting to that server need its initial TCP and gameplay UDP ports. The session TCP port does not need a client argument because the server sends it to the client during connection setup:
 
 ```sh
 ./build/client/nx_3D_client \
@@ -71,27 +71,23 @@ Clients connecting to that server need its authentication TCP and gameplay UDP p
 
 Each port option is optional. An omitted option keeps its default value, so the existing commands continue to work unchanged. Ports must be numbers from 1 through 65535. The single-dash forms (`-tcp-port`, `-tcp-session-port`, and `-udp-port`) are also accepted for consistency with the existing client arguments.
 
+### Connection modes and TLS identity
+
+The command line defaults to `--auth-mode password_protected` on both programs, which selects `AuthenticationMode::password_protected` in C++. The server accepts the shared join password `password` without requiring a certificate or pin. Because the connection is plaintext, network observers can read the password and session credentials.
+
+Use `--auth-mode tls` on both programs for pinned TLS without a join password. On first TLS start, the server generates a certificate and private key in `tls/server.crt` and `tls/server.key`, and writes its public key pin to `tls/server.pin`. Later starts reuse that identity. Clients automatically find a local pin file or can receive a remote server's pin through `-tls-pin <64 hex digits>` or `NX3D_TLS_PIN`. The pin verifies the server; it is not a password or secret. Keep the private key on the server. Use `--auth-mode default` on both programs for open plaintext connections. `AuthenticationMode::empty` rejects connections and is not offered as a command line mode.
+
+```sh
+./build/server/nx-3D-server --auth-mode tls
+./build/client/nx_3D_client --auth-mode tls -server 127.0.0.1
+```
+
+The server accepts `-tls-cert`, `-tls-key`, and `-tls-pin-file` to change those paths. The client accepts `-tls-pin-file` to read a pin from a different path. Both programs also accept double-dash forms. In TLS mode, a client verifies the pin on both TCP connections and refuses a missing or mismatched pin.
+
 ### Creating server with Docker
 
 ```docker build -f Dockerfile -t nxcsserver:latest . && docker save -o nxcsserver.tar nxcsserver:latest```
 
-
-### Transport TLS and server identity
-
-Boost TCP in Nexilis uses certificate-based TLS. Password-protected mode requires it on both sides, so a valid server pin is mandatory for every connection. On first start the server generates a self-signed identity in `tls/server.crt` and `tls/server.key` relative to its working directory, writes the matching public-key pin to `tls/server.pin`, and prints that pin at startup. Later starts reuse the files, so the pin stays the same. The client looks for `tls/server.pin` in its working directory, in the checkout/data root, and in directories relative to its executable, so separate `server/build` and `client/build` directories work without extra arguments. Keep the private key on the server; never ship it to clients.
-
-Nexilis also requires account credentials for protected sessions. The game generates a new account ID for each connection and uses its existing shared password as the credential. No account registration or player identity is stored on the server; usernames remain display names.
-
-For a remote server, pass its pin to the client through a trusted channel, either as `-tls-pin <64 hex digits>` (or `--tls-pin`) or in `NX3D_TLS_PIN`. The pin is the SHA-256 of the certificate's DER public key, and the server prints it on every start:
-
-```sh
-./build/server/nx-3D-server
-# [TLS] Server public key pin: 0422214a...
-./build/client/nx_3D_client -server game.example.com -username player \
-  -tls-pin 0422214a...
-```
-
-Server paths are configurable with `-tls-cert`, `-tls-key`, and `-tls-pin-file` (double-dash forms also work). The client also accepts `-tls-pin-file` for a pin stored elsewhere. A client cannot connect over TLS without a valid 64-digit pin, and it verifies the pin on both the authentication and session TCP connections. Rotating the server identity changes the pin and requires updating every client.
 
 To run only the server with Docker on Linux, initialize the Nexilis submodule and start Compose:
 
@@ -100,7 +96,7 @@ git submodule update --init --recursive nexilis
 docker compose up --build -d
 ```
 
-Use `docker compose logs -f server` to view its output and `docker compose down` to stop it. Compose uses host networking on Linux and a named volume for `/app/tls`, so the generated TLS identity and its pin survive container recreation. Remote clients need the configured authentication TCP, session TCP, and gameplay UDP ports. Allow these ports through the host firewall and forward them on the router when hosting behind NAT. The client accepts an IPv4 address or hostname in `-server`. The server currently has hardcoded credentials (`password` for players and `root` for administration); change them in `server/server.cc` before exposing it publicly.
+Use `docker compose logs -f server` to view its output and `docker compose down` to stop it. Compose uses host networking on Linux. Remote clients need the configured initial TCP, session TCP, and gameplay UDP ports. Allow these ports through the host firewall and forward them on the router when hosting behind NAT. The client accepts an IPv4 address or hostname in `-server`. The default server accepts anyone who can reach it.
 
 The client initially asks for a server address and username. Enter an IPv4 address or domain name (for example, `game.example.com`); the default is `127.0.0.1`. You can also start it with `-server <address> -username <name>` to connect immediately. Select a room with the arrow keys and Enter, then click a team to join. Players can create public Shipment or Dust II rooms for Deathmatch, Bomb, or Gun Game, with 2–16 players. Deathmatch and Bomb rooms can enable team damage when created; Gun Game allows damage between all players. HE grenades and grenade launcher blasts can damage their owner in every mode. A self-inflicted blast death refills both weapon slots' magazines and reserves.
 
@@ -117,7 +113,7 @@ From a checkout, use `nix run` and `nix run .#server`. The packages build Nexili
 
 GitHub source archives omit submodules, so the flake fetches Nexilis and Spear itself at the commits in its `inputs`. Keep them equal to the submodule commits: after bumping a submodule, put the same revision in the `nexilis` or `spear` URL in `flake.nix` and run `nix flake lock`. The **Nix** workflow fails when they differ. Uncommitted changes in the submodule checkouts do not reach the Nix packages; build those with CMake in `nix develop`.
 
-On NixOS, import the module to run the server as a service. It accepts `tcpPort`, `udpPort`, `tcpSessionPort`, and the TLS paths `tlsCertificateFile`, `tlsPrivateKeyFile`, and `tlsPinFile`; `openFirewall` opens both TCP ports and the gameplay UDP port. The identity is generated in the service's state directory (`/var/lib/nx3dServer/tls/`) and its pin is printed to the journal. `programs.nx3dClient.enable = true;` installs the client.
+On NixOS, import the module to run the server as a service. It accepts `tcpPort`, `udpPort`, `tcpSessionPort`, and `authMode` (`password_protected`, `default`, or `tls`). In TLS mode, `tlsCertificateFile`, `tlsPrivateKeyFile`, and `tlsPinFile` set the identity paths. `openFirewall` opens both TCP ports and the gameplay UDP port. `programs.nx3dClient.enable = true;` installs the client.
 
 ```nix
 # Host flake inputs: nx-3D.url = "github:nexilistudios/nx-3D";
@@ -269,7 +265,7 @@ Gun Game is available when creating a room. Players enter without a side-selecti
 
 The deathmatch regression runs the game's server death handler through Nexilis and delivers the resulting damage, respawn, and leaderboard messages to two client parsers for 100 consecutive kills. The bomb regression covers admission from the queue, spectator combat restrictions, plant, defuse, elimination, and round score. The animation regression checks idle settling, teleport/airborne suppression, and recoil recovery at 30, 60, and 144 FPS. These tests run without a window or live network sockets.
 
-Before a public release, exercise multiplayer sessions on real Vulkan hardware, including disconnects during combat, repeated weapon drops/pickups, and extended matches. The server uses hardcoded credentials and still trusts client aim direction; deployment configuration and cheat-resistant aiming remain release work. Passing these regressions does not establish production readiness.
+Before a public release, exercise multiplayer sessions on real Vulkan hardware, including disconnects during combat, repeated weapon drops/pickups, and extended matches. The server uses a shared password and still trusts client aim direction; deployment configuration and cheat-resistant aiming remain release work. Passing these regressions does not establish production readiness.
 
 ## Project layout
 

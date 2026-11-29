@@ -74,31 +74,42 @@ std::string settingsPath()
     return path;
 }
 
-/// Boost TCP TLS fails closed: a valid pin is mandatory whenever the client
-/// connects. The map tools never connect, so they use plaintext locally.
-nexilis::client::ClientConfig clientConfig(const std::string& address, const std::string& pin)
+/// Password-protected sessions use the game's shared join credential.
+nexilis::client::ClientConfig clientConfig(const std::string& address,
+                                           nexilis::server::AuthenticationMode mode,
+                                           const std::string& pin)
 {
-    // Nexilis now requires account credentials for protected TCP sessions.
-    // A fresh ID keeps independent game clients from sharing an account slot.
-    auto config = nexilis::client::createClientConfig(
-            address, "password", "nx3d-" + std::to_string(nexilis::Util::getRandomUint64()),
-            "password");
-    if (nx3d::isValidPublicKeyPin(pin))
-        config.setServerPublicKeySha256(pin);
-    else
+    auto config = mode == nexilis::server::AuthenticationMode::password_protected
+            ? nexilis::client::createClientConfig(
+                      address, "password", "nx3d-" + std::to_string(nexilis::Util::getRandomUint64()),
+                      "password")
+            : nexilis::client::ClientConfig{};
+    if (mode != nexilis::server::AuthenticationMode::password_protected)
     {
-        // The map tools never connect. Nexilis requires TLS for a
-        // password-protected client even before start(), so let the unused
-        // local protocol use skip mode instead of failing construction.
-        config.setMode(nexilis::server::AuthenticationMode::skip);
-        config.setTls(false);
+        config.setBoostTCPAddress(address);
+        config.setBoostUDPAddress(address);
+        config.setMode(mode);
     }
+    if (mode == nexilis::server::AuthenticationMode::tls)
+    {
+        if (nx3d::isValidPublicKeyPin(pin))
+            config.setServerPublicKeySha256(pin);
+        else
+        {
+            // Map tools do not connect; avoid requiring a pin for their unused protocol.
+            config.setMode(nexilis::server::AuthenticationMode::default_mode);
+            config.setTls(false);
+        }
+    }
+    else
+        config.setTls(false);
     return config;
 }
 }
 
 ClientApp::ClientApp(const std::string& initialServerAddress, const std::string& initialUsername,
                      bool connectOnStart, bool previewMap, bool editMap, const std::string& mapPath,
+                     nexilis::server::AuthenticationMode authenticationMode,
                      const std::string& serverPublicKeyPin)
     : window("nx_3D game", spear::BaseWindow::Size{820, 640}),
       camera((previewMap || editMap) ? glm::vec3(-400.0f, 3200.0f, 1800.0f) : glm::vec3(-1600.0f, 64.0f, -2600.0f),
@@ -112,9 +123,10 @@ ClientApp::ClientApp(const std::string& initialServerAddress, const std::string&
       movement_controller(camera, shared_world.get(), nx3d::kStandingEyeHeight),
       renderer(window),
       serverAddress(initialServerAddress),
+      authenticationMode(authenticationMode),
       serverPublicKeyPin(serverPublicKeyPin),
       username(initialUsername.empty() ? "username_" + std::to_string(nexilis::Util::getRandomInt(1000000, 9999999)) : chat::limitBytes(initialUsername, 64)),
-      client_api(clientConfig(serverAddress, serverPublicKeyPin)),
+      client_api(clientConfig(serverAddress, authenticationMode, serverPublicKeyPin)),
       tcp_client(client_api),
       udp_client(client_api)
 {
@@ -496,7 +508,7 @@ void ClientApp::connect(const std::string& address)
     udp_client.stop();
     tcp_client.stop();
     client_api = nexilis::client::ClientAPI(
-            clientConfig(serverAddress, serverPublicKeyPin));
+            clientConfig(serverAddress, authenticationMode, serverPublicKeyPin));
     tcp_client = protocol_manager.createProtocol<nexilis::TCPClient>(client_api);
     udp_client = protocol_manager.createProtocol<nexilis::UDPClient>(client_api);
 
@@ -1264,7 +1276,7 @@ void ClientApp::run()
             showLobbyRooms();
             menuPopulated = true;
             currentState = State::Lobby;
-            // The token arrives with the client_id reply over TLS TCP. Start
+            // The token arrives with the client_id reply over TCP. Start
             // gameplay UDP only after that; movement uses the established TCP
             // session so missed datagrams cannot leave server input stale.
             udp_client.start();

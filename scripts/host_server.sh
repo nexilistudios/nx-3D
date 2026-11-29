@@ -10,6 +10,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 echo "=== Hosting nx-3D game server ==="
 echo "Server ports: TCP 54200 (authentication), TCP 54202 (session), UDP 54201 (gameplay)"
+echo "Server passphrase: password"
 
 # LAN address: first non-docker interface holding a global IPv4 address.
 LAN_IP="$(ip -4 -o addr show scope global 2>/dev/null | grep -vE 'docker|br-' | awk '{print $4; exit}' | cut -d/ -f1)"
@@ -32,8 +33,5 @@ echo
 echo "Connect from this network with:"
 echo "  ./build/client/nx_3D_client -server ${LAN_IP:-127.0.0.1} -username <name>"
 echo
-echo "Server passphrase: password"
-echo
-
 echo "Starting server (press Ctrl-C to stop)..."
 exec ./build/server/nx-3D-server

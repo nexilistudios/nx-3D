@@ -81,6 +81,7 @@ add_test(NAME player_hit COMMAND player_hit_test)
 
 add_executable(network_ports_test network_ports_test.cc)
 target_include_directories(network_ports_test PRIVATE ..)
+target_link_libraries(network_ports_test PRIVATE Nexilis::nexilis)
 add_test(NAME network_ports COMMAND network_ports_test)
 
 add_executable(network_tls_test network_tls_test.cc)
