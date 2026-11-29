@@ -71,6 +71,11 @@ Clients connecting to that server need its authentication TCP and gameplay UDP p
 
 Each port option is optional. An omitted option keeps its default value, so the existing commands continue to work unchanged. Ports must be numbers from 1 through 65535. The single-dash forms (`-tcp-port`, `-tcp-session-port`, and `-udp-port`) are also accepted for consistency with the existing client arguments.
 
+### Creating server with Docker
+
+```docker build -f Dockerfile -t nxcsserver:latest . && docker save -o nxcsserver.tar nxcsserver:latest```
+
+
 ### Transport TLS and server identity
 
 Boost TCP in Nexilis uses certificate-based TLS. Password-protected mode requires it on both sides, so a valid server pin is mandatory for every connection. On first start the server generates a self-signed identity in `tls/server.crt` and `tls/server.key` relative to its working directory, writes the matching public-key pin to `tls/server.pin`, and prints that pin at startup. Later starts reuse the files, so the pin stays the same. The client looks for `tls/server.pin` in its working directory, in the checkout/data root, and in directories relative to its executable, so separate `server/build` and `client/build` directories work without extra arguments. Keep the private key on the server; never ship it to clients.
