@@ -3,17 +3,17 @@
     "nexilis": {
       "flake": false,
       "locked": {
-        "lastModified": 1796057462,
-        "narHash": "sha256-cUxPBuemKuF5RbfIZ2p13yCenJJhSqjRMXJnWSLYq2c=",
+        "lastModified": 1796133008,
+        "narHash": "sha256-PAaVbHzP86vFfVLXObBzUvlHwwM0Xi5Xvk+0nuOHoe0=",
         "owner": "nexilistudios",
         "repo": "nexilis",
-        "rev": "4fea43009d7349c403a435f44f418a5c90772afe",
+        "rev": "5169c6cb57b5e39c5a5df13409e0a6371292d602",
         "type": "github"
       },
       "original": {
         "owner": "nexilistudios",
         "repo": "nexilis",
-        "rev": "4fea43009d7349c403a435f44f418a5c90772afe",
+        "rev": "5169c6cb57b5e39c5a5df13409e0a6371292d602",
         "type": "github"
       }
     },

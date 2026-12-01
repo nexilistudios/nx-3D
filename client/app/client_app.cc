@@ -1,6 +1,7 @@
 #include <client/app/client_app.hh>
 #include <client/map/bullet_hole_model.hh>
 #include <client/app/network_motion.hh>
+#include <client/app/smoke_visibility.hh>
 #include <shared/ammunition.hh>
 
 #include <client/chat/chat_text.hh>
@@ -2547,6 +2548,17 @@ void ClientApp::syncRemotePlayerTransforms(float deltaTime)
                                 plate.visible = false;
                                 break;
                             }
+                    }
+                    if (plate.visible)
+                    {
+                        for (const auto& [id, smoke] : renderer.getSmoke().getEmitters())
+                        {
+                            if (smokeBlocksNameplate(smoke, cameraPosition, head))
+                            {
+                                plate.visible = false;
+                                break;
+                            }
+                        }
                     }
                 }
                 nameplates.push_back(std::move(plate));

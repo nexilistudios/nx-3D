@@ -64,6 +64,11 @@ add_executable(crosshair_test crosshair_test.cc)
 target_include_directories(crosshair_test PRIVATE ..)
 add_test(NAME crosshair COMMAND crosshair_test)
 
+add_executable(smoke_visibility_test smoke_visibility_test.cc)
+target_include_directories(smoke_visibility_test PRIVATE .. ../spear/engine/include)
+target_link_libraries(smoke_visibility_test PRIVATE glm::glm)
+add_test(NAME smoke_visibility COMMAND smoke_visibility_test)
+
 add_executable(weapon_motion_test weapon_motion_test.cc)
 target_include_directories(weapon_motion_test PRIVATE ..)
 target_link_libraries(weapon_motion_test PRIVATE glm::glm)
