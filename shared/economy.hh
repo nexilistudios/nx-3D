@@ -107,8 +107,8 @@ inline constexpr std::array<SpawnPoint, 5> kCtSpawns{{
         {123.0f, -48.0f, -2519.0f},
 }};
 inline constexpr std::array<SpawnPoint, 5> kTSpawns{{
-        {-592.0f, 192.0f, 764.0f}, {-834.0f, 192.0f, 797.0f},
-        {-561.0f, 192.0f, 771.0f}, {-801.0f, 192.0f, 777.0f},
+        {-592.0f, 192.0f, 764.0f}, {-834.0f, 208.0f, 797.0f},
+        {-561.0f, 192.0f, 771.0f}, {-801.0f, 192.0f, 768.0f},
         {-705.0f, 204.0f, 947.0f},
 }};
 inline constexpr std::array<SpawnPoint, 5> kShipmentCtSpawns{{

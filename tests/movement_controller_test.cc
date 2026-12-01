@@ -12,6 +12,21 @@
 #include <string>
 #include <unordered_map>
 
+namespace
+{
+struct SpawnContact : btCollisionWorld::ContactResultCallback
+{
+    bool penetrated = false;
+
+    btScalar addSingleResult(btManifoldPoint& point, const btCollisionObjectWrapper*, int, int,
+                             const btCollisionObjectWrapper*, int, int) override
+    {
+        penetrated |= point.getDistance() < -0.01f;
+        return 0.0f;
+    }
+};
+}
+
 int main()
 {
     btDefaultCollisionConfiguration config;
@@ -228,14 +243,26 @@ int main()
     btDbvtBroadphase mapBroadphase;
     btDiscreteDynamicsWorld mapWorld(&dispatcher, &mapBroadphase, &solver, &config);
     mapWorld.addRigidBody(&mapBody);
-    const std::array<glm::vec3, 10> spawns{{
-            {355.0f, -48.0f, -2364.0f}, {178.0f, -48.0f, -2408.0f},
-            {381.0f, -48.0f, -2470.0f}, {180.0f, -48.0f, -2368.0f},
-            {123.0f, -48.0f, -2519.0f}, {-592.0f, 192.0f, 764.0f},
-            {-834.0f, 192.0f, 797.0f}, {-561.0f, 192.0f, 771.0f},
-            {-801.0f, 192.0f, 777.0f}, {-705.0f, 204.0f, 947.0f}}};
-    for (const auto& spawn : spawns)
+    btCapsuleShape spawnCapsule(7.68f, 64.0f * 0.9f - 2.0f * 7.68f);
+    btCollisionObject spawnBody;
+    spawnBody.setCollisionShape(&spawnCapsule);
+    for (std::size_t index = 0; index < nx3d::economy::kGunGameSpawnCount; ++index)
     {
+        const auto point = nx3d::economy::gunGameSpawn(false, index);
+        const glm::vec3 spawn{point.x, point.y, point.z};
+        btTransform spawnTransform;
+        spawnTransform.setIdentity();
+        spawnTransform.setOrigin({spawn.x, spawn.y - 64.0f + 64.0f * 0.15f +
+                                                      64.0f * 0.9f * 0.5f, spawn.z});
+        spawnBody.setWorldTransform(spawnTransform);
+        SpawnContact contact;
+        mapWorld.contactTest(&spawnBody, contact);
+        if (contact.penetrated)
+        {
+            std::cerr << "Spawn starts inside map: index=" << index << " x=" << spawn.x
+                      << " y=" << spawn.y << " z=" << spawn.z << '\n';
+            return 1;
+        }
         spear::Camera spawnCamera(spawn);
         spear::MovementController spawnMovement(spawnCamera, &mapWorld, 64.0f);
         spawnMovement.resetVerticalMotion();
