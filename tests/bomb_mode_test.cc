@@ -1,4 +1,5 @@
 #include <server/gamemode/game_mode_registry.hh>
+#include <shared/ammunition.hh>
 #include <shared/economy.hh>
 #include <shared/bomb_sites.hh>
 #include <shared/bomb_damage.hh>
@@ -302,18 +303,24 @@ int main()
                                                   room->getGameItems().end(),
                                                   [](const auto& item)
                                                   { return item.getType().starts_with("mp5:"); });
-            check(retainedGun != room->getGameItems().end() &&
-                          retainedGun->getType().starts_with("mp5:29:"),
-                  "Surviving gun did not retain its ammunition");
+            const auto* mp5 = nx3d::findNXObject("mp5");
+            check(retainedGun != room->getGameItems().end() && mp5 &&
+                          retainedGun->getType() == nx3d::ammunition::encodePickup(
+                                  "mp5", mp5->combat.magazineSize,
+                                  mp5->combat.magazineSize * mp5->combat.reserveMagazines),
+                  "Surviving gun ammunition was not refilled at round start");
             check(room->onPlayerAction(10, nx3d::economy::kDropSecondaryAction),
                   "Surviving player could not drop the retained pistol");
             const auto retainedPistol = std::find_if(room->getGameItems().begin(),
                                                      room->getGameItems().end(),
                                                      [](const auto& item)
                                                      { return item.getType().starts_with("deagle:"); });
-            check(retainedPistol != room->getGameItems().end() &&
-                          retainedPistol->getType().starts_with("deagle:6:"),
-                  "Surviving pistol did not retain its ammunition");
+            const auto* deagle = nx3d::findNXObject("deagle");
+            check(retainedPistol != room->getGameItems().end() && deagle &&
+                          retainedPistol->getType() == nx3d::ammunition::encodePickup(
+                                  "deagle", deagle->combat.magazineSize,
+                                  deagle->combat.magazineSize * deagle->combat.reserveMagazines),
+                  "Surviving pistol ammunition was not refilled at round start");
         }
         check(room->damagePlayer(20, 100.0f), "Round victim was not revived");
         room->onPlayerDied(10, 20);

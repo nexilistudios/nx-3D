@@ -423,9 +423,11 @@ void BombMode::startRound(nexilis::server::Room& room)
     for (auto id : m_players)
     {
         room.resetPlayerHealth(id);
+        const bool preserveEquipment = preserveEquipmentOnSpawn(id);
         room.spawnPlayer(id);
-        m_economy.respawned(room, id, id == bombCarrier,
-                            preserveEquipmentOnSpawn(id));
+        if (preserveEquipment)
+            m_economy.refillAmmo(room, id);
+        m_economy.respawned(room, id, id == bombCarrier, preserveEquipment);
         if (id == bombCarrier)
             room.onPlayerAction(id, nx3d::economy::kEquipBombAction);
         auto user = nexilis::server::ClientStorage::getClientById(id);
