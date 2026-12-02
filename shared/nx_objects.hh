@@ -36,6 +36,7 @@ struct NXObjectCombat
     float damage = 0.0f;
     bool automatic = false;
     float headDamage = 0.0f;
+    float legDamage = 0.0f;
 };
 
 struct NXObjectEffect
@@ -64,7 +65,7 @@ struct NXObject
     NXObjectEffect effect;
 };
 
-inline constexpr std::array<NXObject, 15> kNXObjects{{
+inline constexpr std::array<NXObject, 16> kNXObjects{{
     {"ak47", "AK-47", NXObjectKind::firearm, 1, 14, 2700, "Terrorist",
      {"weapons/ak47.obj", "weapons/ak47.mtl", "weapons/ak47.obj", "weapons/ak47.mtl", 7.4f, .50f, {0,-.05f,.20f}, {.68f,-.58f,2.25f}, {-10,33,-12}, {1,4.4f,11.7f}},
      {600,30,3,2.5f,35,true,200}},
@@ -86,6 +87,9 @@ inline constexpr std::array<NXObject, 15> kNXObjects{{
     {"m60", "M60 LMG", NXObjectKind::firearm, 1, 22, 6000, "",
      {"weapons/m60.obj", "weapons/m60.mtl", "weapons/m60.obj", "weapons/m60.mtl", 7.2f, .48f, {0,-.05f,.25f}, {.68f,-.59f,2.3f}, {-10,33,-12}, {2.0f,4.4f,13.0f}},
      {550,100,2,5.5f,40,true,200}},
+    {"awp", "AWP", NXObjectKind::firearm, 1, 23, 4750, "",
+     {"weapons/awp.obj", "weapons/awp.mtl", "weapons/awp.obj", "weapons/awp.mtl", 7.2f, .48f, {0,-.04f,.25f}, {.68f,-.59f,2.25f}, {-10,33,-12}, {1.5f,3.8f,13.0f}},
+     {70,10,3,3.5f,100,false,300,70}},
     {"launcher", "Grenade Launcher", NXObjectKind::firearm, 1, 21, 3200, "",
      {"weapons/launcher.obj", "weapons/launcher.mtl", "weapons/launcher.obj", "weapons/launcher.mtl", 7.5f, .52f, {0,-.08f,.18f}, {.68f,-.59f,2.25f}, {-10,33,-12}, {1.5f,4.0f,10}},
      {75,1,5,2.8f,0,false}, {1,0,0,190,90}},

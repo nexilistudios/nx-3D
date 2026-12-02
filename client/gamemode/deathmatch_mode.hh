@@ -71,6 +71,7 @@ protected:
                      bool launched = false);
     void installOverlay(ClientApp& app);
     float fireIntervalSeconds() const;
+    void setScoped(ClientApp& app, bool scoped);
     glm::vec3 pickSpawnPoint();
 
     std::string m_team;
@@ -126,6 +127,8 @@ protected:
     // Automatic fire state
     bool m_triggerHeld = false;
     float m_fireCooldown = 0.0f;
+    bool m_scoped = false;
+    float m_unscopedFov = 45.0f;
     /// Consecutive shots in the current burst; each shot kicks harder than the
     /// last. Reset when the trigger is released.
     int m_burstShots = 0;

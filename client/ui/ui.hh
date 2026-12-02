@@ -89,6 +89,8 @@ public:
     void hideBuyMenu();
     int buyItemAt(float x, float y) const;
     void renderBuyOverlay(spear::ui::RenderContext ctx);
+    void prepareScopeOverlay(int width, int height);
+    void renderScopeOverlay(spear::ui::RenderContext ctx);
 
     /// Render the pause menu overlay (quads only; used from the overlay
     /// callback that also draws the crosshair).
@@ -261,6 +263,9 @@ private:
     std::shared_ptr<spear::ui::vulkan::Quad2D> m_chatBackdropQuad;
     bool m_chatVisible = false;
     std::shared_ptr<spear::ui::vulkan::Quad2D> m_buyBackdropQuad;
+    std::shared_ptr<spear::ui::vulkan::Quad2D> m_scopeOverlay;
+    int m_scopeWidth = 0;
+    int m_scopeHeight = 0;
     std::shared_ptr<spear::ui::vulkan::Quad2D> m_buyPanelQuad;
     std::vector<std::shared_ptr<spear::ui::vulkan::Quad2D>> m_buyItemQuads;
     bool m_buyVisible = false;

@@ -172,14 +172,17 @@ ClientApp::ClientApp(const std::string& initialServerAddress, const std::string&
 
     // --- Audio ---
     audio_system.init();
-    constexpr std::array<const char*, 7> shots = {
-            "ak47", "m16", "glock", "usp", "deagle", "mp5", "launcher"};
+    constexpr std::array<const char*, 8> shots = {
+            "ak47", "m16", "glock", "usp", "deagle", "mp5", "launcher", "awp"};
     for (std::size_t i = 0; i < shots.size(); ++i)
     {
         gunshot_audio[i] = std::make_unique<spear::audio::Sound>(
                 audio_system, nx3d::projectAssetPath(std::string("sounds/") + shots[i] + ".wav"));
         gunshot_audio[i]->setSpatialRange(1200.0f, 2500.0f);
     }
+    awp_bolt_audio = std::make_unique<spear::audio::Sound>(
+            audio_system, nx3d::projectAssetPath("sounds/awp_bolt.wav"));
+    awp_bolt_audio->setSpatialRange(900.0f, 1900.0f);
     hitmarker_audio = std::make_unique<spear::audio::Sound>(
             audio_system, nx3d::projectAssetPath("sounds/hitmarker.wav"));
     reload_audio = std::make_unique<spear::audio::Sound>(
@@ -640,8 +643,11 @@ void ClientApp::changeVolume(float delta)
 
 void ClientApp::applyAudioVolume()
 {
-    for (auto& sound : gunshot_audio)
-        if (sound) sound->setVolume(0.8f * std::sqrt(audioVolume));
+    for (std::size_t i = 0; i < gunshot_audio.size(); ++i)
+        if (gunshot_audio[i])
+            gunshot_audio[i]->setVolume((i == 7 ? 1.0f : 0.8f) * std::sqrt(audioVolume));
+    if (awp_bolt_audio)
+        awp_bolt_audio->setVolume(0.7f * std::sqrt(audioVolume));
     if (hitmarker_audio)
         hitmarker_audio->setVolume(audioVolume);
     if (reload_audio)
@@ -678,7 +684,8 @@ void ClientApp::playVoiceCue(audio::VoiceCue cue)
 spear::audio::Sound* ClientApp::gunshotSound(uint8_t sound)
 {
     if (sound == audio::kSoundShoot) sound = audio::kSoundAk47;
-    if (sound == audio::kSoundLauncher) return gunshot_audio.back().get();
+    if (sound == audio::kSoundLauncher) return gunshot_audio[6].get();
+    if (sound == audio::kSoundAwp) return gunshot_audio[7].get();
     if (sound < audio::kSoundAk47 || sound > audio::kSoundMp5) return nullptr;
     return gunshot_audio[sound - audio::kSoundAk47].get();
 }
@@ -687,6 +694,13 @@ void ClientApp::pauseGame()
 {
     if (currentState == State::Game)
     {
+        if (game_mode)
+        {
+            SDL_Event release{};
+            release.type = SDL_EVENT_MOUSE_BUTTON_UP;
+            release.button.button = SDL_BUTTON_RIGHT;
+            game_mode->handleMouseButtonUp(*this, release);
+        }
         currentState = State::Paused;
         eventHandler.clearMovementKeys();
         quitHovered = false;
@@ -999,6 +1013,8 @@ void ClientApp::openBuyMenu()
     SDL_Event release{};
     release.type = SDL_EVENT_MOUSE_BUTTON_UP;
     release.button.button = SDL_BUTTON_LEFT;
+    game_mode->handleMouseButtonUp(*this, release);
+    release.button.button = SDL_BUTTON_RIGHT;
     game_mode->handleMouseButtonUp(*this, release);
     currentState = State::Buy;
     buyNotice.clear();
@@ -1912,6 +1928,12 @@ void ClientApp::run()
         }
 
         const auto size = window.getSize();
+        if (currentState == State::Game && ui)
+        {
+            int pixelWidth = 0, pixelHeight = 0;
+            SDL_GetWindowSizeInPixels(window.getSDLWindow(), &pixelWidth, &pixelHeight);
+            ui->prepareScopeOverlay(pixelWidth, pixelHeight);
+        }
         if (size.x > 0 && size.y > 0)
             camera.setAspectRatio(static_cast<float>(size.x) / static_cast<float>(size.y));
 

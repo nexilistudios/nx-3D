@@ -55,7 +55,7 @@ FirstPersonGun::FirstPersonGun(VkDevice device,
 
 void FirstPersonGun::render(spear::Camera& camera)
 {
-    if (spear::rendering::vulkan::g_frameContext.shadowPass)
+    if (spear::rendering::vulkan::g_frameContext.shadowPass || m_scoped)
         return;
     // Draw directly in camera space. Moving the mesh into world coordinates
     // and back loses precision at the map's large coordinates and makes a

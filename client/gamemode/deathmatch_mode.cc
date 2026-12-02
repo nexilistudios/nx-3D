@@ -65,6 +65,8 @@ void DeathmatchMode::onEnter(ClientApp& app, const std::string& team)
 {
     using packet = nexilis::client::Packet;
 
+    setScoped(app, false);
+
     m_shipment = nx3d::isShipmentMap(app.mapFilePath);
     m_team = team;
     app.ui->teamDisplayText.setString(type() == nx3d::GameMode::gungame ? "GUN GAME" : m_team);
@@ -95,6 +97,9 @@ void DeathmatchMode::onEnter(ClientApp& app, const std::string& team)
 void DeathmatchMode::update(ClientApp& app, float delta_time)
 {
     using packet = nexilis::client::Packet;
+
+    if (m_scoped && (m_health <= 0 || app.currentState != ClientApp::State::Game))
+        setScoped(app, false);
 
     m_fireCooldown = std::max(0.0f, m_fireCooldown - delta_time);
     m_hurtSoundCooldown = std::max(0.0f, m_hurtSoundCooldown - delta_time);
@@ -272,6 +277,7 @@ void DeathmatchMode::update(ClientApp& app, float delta_time)
             app.ui->healthText.setString("HP: " + std::to_string(m_health));
             if (m_health == 0)
             {
+                setScoped(app, false);
                 m_triggerHeld = false;
                 app.movement_controller.resetVerticalMotion();
             }
@@ -355,6 +361,12 @@ void DeathmatchMode::update(ClientApp& app, float delta_time)
 
 void DeathmatchMode::handleMouseButtonDown(ClientApp& app, const SDL_Event& event)
 {
+    if (event.button.button == SDL_BUTTON_RIGHT && m_health > 0 &&
+        m_pickedUpItemType == "awp")
+    {
+        setScoped(app, true);
+        return;
+    }
     if (event.button.button == SDL_BUTTON_LEFT && m_health > 0 &&
         (m_pickedUpItemType == "grenade" || m_pickedUpItemType == "smoke"))
     {
@@ -384,11 +396,35 @@ void DeathmatchMode::handleMouseButtonDown(ClientApp& app, const SDL_Event& even
 
 void DeathmatchMode::handleMouseButtonUp(ClientApp& app, const SDL_Event& event)
 {
+    if (event.button.button == SDL_BUTTON_RIGHT)
+    {
+        setScoped(app, false);
+        return;
+    }
     if (event.button.button != SDL_BUTTON_LEFT)
         return;
 
     m_triggerHeld = false;
     m_burstShots = 0;
+}
+
+void DeathmatchMode::setScoped(ClientApp& app, bool scoped)
+{
+    scoped = scoped && m_pickedUpItemType == "awp" && m_health > 0;
+    if (m_scoped == scoped)
+        return;
+    m_scoped = scoped;
+    if (scoped)
+    {
+        m_unscopedFov = app.camera.getFov();
+        const float scopedFov = glm::degrees(2.0f * std::atan(
+                std::tan(glm::radians(m_unscopedFov) * 0.5f) / 10.0f));
+        app.camera.zoom(m_unscopedFov - scopedFov);
+    }
+    else
+        app.camera.setFov(m_unscopedFov);
+    if (m_firstPersonGun)
+        m_firstPersonGun->setScoped(scoped);
 }
 
 float DeathmatchMode::fireIntervalSeconds() const
@@ -429,6 +465,8 @@ void DeathmatchMode::fireWeapon(ClientApp& app)
     const uint8_t shotSound = audio::shotSoundForWeapon(m_pickedUpItemType);
     if (auto* sound = app.gunshotSound(shotSound))
         sound->play();
+    if (shotSound == audio::kSoundAwp && app.awp_bolt_audio)
+        app.awp_bolt_audio->play();
 
     // Tell every other client where this shot happened so they can play the
     // gunshot sound spatically. Only sent once per trigger: the shoot packet
@@ -687,7 +725,9 @@ void DeathmatchMode::installOverlay(ClientApp& app)
             app.crosshair->render(width, height, 0.58f, -0.49f, app.crosshairPreviewSpread,
                                   3.0f, 1, {0.26f, -0.68f, 0.90f, -0.30f});
         }
-        if (app.currentState == ClientApp::State::Game && m_activeSlot <= 2 && m_health > 0)
+        if (app.currentState == ClientApp::State::Game && m_scoped && m_health > 0)
+            app.ui->renderScopeOverlay(ctx);
+        else if (app.currentState == ClientApp::State::Game && m_activeSlot <= 2 && m_health > 0)
             app.crosshair->render(width, height, 0, 0, m_crosshairSpread); });
 }
 
@@ -763,6 +803,7 @@ void DeathmatchMode::equipSlot(ClientApp& app, int slot, bool force)
                               slot == 4 ? "grenade" : slot == 5 ? "smoke" :
                               slot == 6 ? "bomb" : "defuse_kit"))
         return;
+    setScoped(app, false);
     GunSlot* previous = m_activeSlot == 1 ? &m_primary :
                         m_activeSlot == 2 ? &m_secondary : nullptr;
     if (previous && previous != selected && previous->type == m_pickedUpItemType)

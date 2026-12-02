@@ -45,6 +45,7 @@ public:
     {
         m_viewRotation = rotation;
     }
+    void setScoped(bool scoped) { m_scoped = scoped; }
 
     // Call every frame with player velocity to produce walk-bob.
     void updateAnimation(float delta_time, const glm::vec3& velocity, bool grounded);
@@ -59,6 +60,7 @@ public:
 
 private:
     float m_modelScale = 0.50f;
+    bool m_scoped = false;
     glm::vec3 m_modelCenter{0.0f, -0.05f, 0.20f};
 
     // View-space offset/rotation

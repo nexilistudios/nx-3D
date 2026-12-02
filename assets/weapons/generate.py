@@ -37,6 +37,9 @@ MATERIALS = {
     "launcher_body": (0.16, 0.20, 0.18),
     "launcher_metal": (0.31, 0.34, 0.32),
     "launcher_dark": (0.045, 0.055, 0.050),
+    "awp_stock": (0.16, 0.21, 0.16),
+    "awp_metal": (0.12, 0.14, 0.14),
+    "awp_scope": (0.035, 0.045, 0.05),
 }
 
 
@@ -302,6 +305,35 @@ def launcher():
     return gun
 
 
+def awp():
+    gun = Mesh()
+    # Long bolt-action receiver, thumbhole stock, scope, and heavy barrel.
+    gun.box(-.15, .15, -.16, .13, -.48, .55, "awp_metal")
+    gun.silhouette([(-.42, .08), (-.72, .10), (-1.38, -.03),
+                    (-1.45, -.31), (-.95, -.30), (-.65, -.19),
+                    (-.43, -.17)], .12, "awp_stock")
+    gun.box(-.17, .17, -.34, -.26, -1.47, -1.39, "awp_scope")
+    gun.silhouette([(-.33, -.14), (-.54, -.17), (-.68, -.61),
+                    (-.45, -.65), (-.24, -.25)], .08, "awp_stock")
+    gun.part = "magazine"
+    gun.box(-.105, .105, -.46, -.13, -.04, .20, "awp_metal")
+    gun.box(-.11, .11, -.50, -.44, -.05, .21, "awp_scope")
+    gun.part = "body"
+    gun.box(-.15, .15, -.13, .09, .50, 1.53, "awp_stock")
+    gun.cylinder_z(1.37, 2.64, .052, -.015, "awp_metal", 12)
+    gun.cylinder_z(2.57, 2.69, .078, -.015, "awp_scope", 12)
+    gun.box(-.075, .075, .10, .22, -.26, .72, "awp_metal")
+    gun.cylinder_z(-.53, .86, .115, .31, "awp_scope", 12)
+    gun.cylinder_z(.80, .89, .14, .31, "awp_metal", 12)
+    gun.cylinder_z(-.58, -.49, .14, .31, "awp_metal", 12)
+    gun.box(.12, .23, .02, .10, -.10, .28, "awp_metal")
+    gun.box(.21, .29, .05, .12, -.16, -.09, "awp_scope")
+    for z in (.71, .91, 1.11, 1.31):
+        gun.box(-.17, -.155, -.055, .025, z, z + .025, "awp_metal")
+        gun.box(.155, .17, -.055, .025, z, z + .025, "awp_metal")
+    return gun
+
+
 def main():
     output = Path(__file__).resolve().parent
     ak47().write("ak47", output)
@@ -310,6 +342,7 @@ def main():
         pistol(name).write(name, output)
     mp5().write("mp5", output)
     m60().write("m60", output)
+    awp().write("awp", output)
     launcher().write("launcher", output)
 
 

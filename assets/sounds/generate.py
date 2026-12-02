@@ -1,7 +1,7 @@
 """Generate the original nx-3D gameplay sound effects.
 
 Run from any directory: python3 assets/sounds/generate.py
-Writes utility clips and seven distinct weapon shots next to this script.
+Writes utility clips, weapon shots, and the AWP bolt cycle next to this script.
 """
 
 from __future__ import annotations
@@ -179,6 +179,30 @@ def gunshot(seed: int, duration: float, body_pitch: float, crack: float,
     return result
 
 
+def awp_bolt() -> list[float]:
+    """Delayed casing ejection, bolt pull, and forward chambering after a shot."""
+    rng = random.Random(812)
+    result = [0.0] * int(0.72 * RATE)
+    for start, duration, strength, pitch in (
+        (0.17, 0.045, 0.50, 2100.0),  # spent casing clears the chamber
+        (0.24, 0.18, 0.45, 870.0),    # bolt drawn back
+        (0.46, 0.14, 0.58, 1050.0),   # bolt pushed forward
+        (0.60, 0.06, 0.65, 1650.0),   # chamber locks
+    ):
+        base = int(start * RATE)
+        for offset in range(int(duration * RATE)):
+            t = offset / RATE
+            scrape = rng.uniform(-1.0, 1.0)
+            if duration > 0.1:
+                envelope = math.sin(math.pi * t / duration) ** 2
+                scrape *= envelope * 0.35
+            else:
+                scrape *= math.exp(-t * 75.0)
+            ring = math.sin(2.0 * math.pi * pitch * t) * math.exp(-t * 48.0)
+            result[base + offset] += strength * (0.72 * scrape + 0.28 * ring)
+    return result
+
+
 def smoke() -> list[float]:
     """A canister pop and a short hiss as the smoke cloud starts spreading."""
     rng = random.Random(407)
@@ -205,6 +229,7 @@ if __name__ == "__main__":
     save("reload.wav", reload())
     save("empty_trigger.wav", empty_trigger())
     save("smoke.wav", smoke())
+    save("awp_bolt.wav", awp_bolt())
     for name, settings in {
         # Rifle reports are longer and deeper; the M16 has a brighter snap.
         "ak47": (401, 0.36, 112.0, 1.05, 1.10, 1.15, 0.24, 0.060),
@@ -216,5 +241,6 @@ if __name__ == "__main__":
         # The MP5 has the shortest, tightest report for rapid fire.
         "mp5": (406, 0.17, 175.0, 0.78, 0.42, 0.38, 0.30, 0.033),
         "launcher": (407, 0.55, 70.0, 1.35, 1.65, 1.35, 0.30, 0.090),
+        "awp": (408, 0.85, 68.0, 1.65, 2.00, 1.75, 0.0, 0.0),
     }.items():
         save(f"{name}.wav", gunshot(*settings))

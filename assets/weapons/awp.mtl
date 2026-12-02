@@ -1,0 +1,24 @@
+# Original material palette with 1-pixel diffuse swatches
+newmtl awp_metal
+Ka 0.054 0.063 0.063
+Kd 0.120 0.140 0.140
+map_Kd awp_metal.png
+Ks 0.18 0.18 0.18
+Ns 32
+illum 2
+
+newmtl awp_scope
+Ka 0.016 0.020 0.023
+Kd 0.035 0.045 0.050
+map_Kd awp_scope.png
+Ks 0.18 0.18 0.18
+Ns 32
+illum 2
+
+newmtl awp_stock
+Ka 0.072 0.095 0.072
+Kd 0.160 0.210 0.160
+map_Kd awp_stock.png
+Ks 0.18 0.18 0.18
+Ns 32
+illum 2

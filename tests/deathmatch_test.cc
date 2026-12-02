@@ -3,6 +3,7 @@
 #include <server/room_policy.hh>
 #include <tests/server_event_test.hh>
 #include <shared/brush_map.hh>
+#include <shared/ammunition.hh>
 #include <shared/economy.hh>
 #include <shared/bullet_hole.hh>
 #include <shared/fall_death.hh>
@@ -139,6 +140,7 @@ int main()
         require(room->canBroadcast(10, "hello", false), "Player chat was rejected");
         require(!room->canBroadcast(10, "", false), "Empty chat was accepted");
         require(room->canEmitAudioEvent(10, 4, Vector3f{}), "Player shot audio was rejected");
+        require(room->canEmitAudioEvent(10, 12, Vector3f{}), "AWP shot audio was rejected");
         require(!room->canEmitAudioEvent(10, 255, Vector3f{}), "Unknown audio was accepted");
         server::ServerConfig settings;
         // This fixture fires hundreds of shots back-to-back to exercise
@@ -470,6 +472,39 @@ int main()
         room->resetPlayerHealth(20);
         shopper->getObject3D().setPosition(Vector3f{-592.0f, 192.0f, 764.0f});
         fallingPlayer->getObject3D().setPosition(Vector3f{-592.0f, 192.0f, 764.0f});
+        require(room->onPlayerAction(10, 23) &&
+                        room->onPlayerAction(10, nx3d::economy::kEquipPrimaryAction),
+                "AWP could not be bought and equipped");
+        for (const auto& shot : std::array<std::array<float, 3>, 3>{{
+                     {-592.0f, 215.0f, 100.0f},
+                     {-592.0f, 192.0f, 300.0f},
+                     {-587.0f, 247.0f, 70.0f}}})
+        {
+            room->resetPlayerHealth(20);
+            fallingPlayer->getObject3D().setPosition(Vector3f{shot[0], shot[1], 700.0f});
+            victim.consumeDamageEvents();
+            require(sendAsShooter(client::Packet::Room::Player3D::fire(
+                            shooter, Vector3f{0.0f, 0.0f, -1.0f}, 1)) ==
+                            server::CommandResult::success,
+                    "AWP shot was rejected");
+            const auto hits = victim.consumeDamageEvents();
+            if (hits.size() != 1 || hits.front().damage != shot[2])
+                throw std::runtime_error("AWP hit at height " + std::to_string(shot[1]) +
+                                         " dealt " + (hits.empty() ? "no damage" :
+                                         std::to_string(hits.front().damage)) +
+                                         " instead of " + std::to_string(shot[2]));
+        }
+        require(room->onPlayerAction(10, nx3d::economy::kDropPrimaryAction),
+                "AWP could not be dropped");
+        const auto droppedAwp = std::find_if(room->getGameItems().begin(),
+                                             room->getGameItems().end(),
+                                             [](const auto& item)
+                                             { return item.getType().starts_with("awp:"); });
+        require(droppedAwp != room->getGameItems().end() &&
+                        droppedAwp->getType() == nx3d::ammunition::encodePickup("awp", 7, 30),
+                "AWP did not start with a 10-round magazine and three reserves");
+        room->resetPlayerHealth(20);
+        fallingPlayer->getObject3D().setPosition(Vector3f{-592.0f, 192.0f, 764.0f});
         require(room->onPlayerAction(10, 21) &&
                         room->onPlayerAction(10, nx3d::economy::kEquipPrimaryAction),
                 "Launcher could not be bought and equipped");
@@ -528,7 +563,8 @@ int main()
                 "Gun Game allowed purchases or pickups to skip progression");
         require(nx3d::gungame::weaponForKills(1) == "deagle" &&
                         nx3d::gungame::weaponForKills(5) == "m60" &&
-                        nx3d::gungame::weaponForKills(6) == "launcher",
+                        nx3d::gungame::weaponForKills(6) == "awp" &&
+                        nx3d::gungame::weaponForKills(7) == "launcher",
                 "Gun Game weapon stages are out of order");
         for (int kill = 1; kill <= nx3d::gungame::kKillsToWin; ++kill)
         {

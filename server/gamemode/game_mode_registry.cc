@@ -86,8 +86,8 @@ void GameModeRegistry::assignRoom(nexilis::server::Room& room, nx3d::GameMode ga
                                        const nexilis::Vector3f&)
                               {
         auto user = nexilis::server::ClientStorage::getClientById(playerId);
-        // The game currently defines sound IDs 0 through 11.
-        return user && user->getRoomId() == roomId && sound <= 11; });
+        // The game currently defines sound IDs 0 through 12.
+        return user && user->getRoomId() == roomId && sound <= 12; });
     auto pickupMutex = std::make_shared<std::mutex>();
     room.setGameItemPickupHandler([authorityPtr, modePtr, pickupMutex](nexilis::server::Room& r, uint64_t id, uint64_t itemId)
                                   {

@@ -364,6 +364,7 @@ struct WeaponRule
 {
     float damage;
     float headDamage;
+    float legDamage;
     float roundsPerMinute;
     int magazine;
     int reserveMagazines;
@@ -378,7 +379,7 @@ std::optional<WeaponRule> weaponRule(const std::string& type)
                     object->kind != nx3d::NXObjectKind::melee))
         return std::nullopt;
     const auto& combat = object->combat;
-    return WeaponRule{combat.damage, combat.headDamage, combat.roundsPerMinute,
+    return WeaponRule{combat.damage, combat.headDamage, combat.legDamage, combat.roundsPerMinute,
                       combat.magazineSize, combat.reserveMagazines,
                       combat.reloadSeconds,
                       object->kind == nx3d::NXObjectKind::melee ? 100.0f : 5000.0f};
@@ -830,7 +831,9 @@ std::optional<nexilis::server::Room::ShotHit> Authority::fire(
     if (!targetId)
         return std::nullopt;
     const float damage = hitHead && rule->headDamage > 0.0f ? rule->headDamage :
-                         hitLeg && weapon != "knife" ? rule->damage * 0.5f : rule->damage;
+                         hitLeg && weapon != "knife" ?
+                                 (rule->legDamage > 0.0f ? rule->legDamage : rule->damage * 0.5f) :
+                                 rule->damage;
     return nexilis::server::Room::ShotHit{targetId, damage};
 }
 

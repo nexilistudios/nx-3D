@@ -1,4 +1,5 @@
 #include <client/ui/ui.hh>
+#include <client/ui/scope_mask.hh>
 #include <client/chat/chat_text.hh>
 
 #include <SDL3/SDL.h>
@@ -835,9 +836,9 @@ void Ui::showBuyMenu(BuyStyle style, const nx3d::economy::Snapshot& state,
         text.setString(std::string(item.name) + "  $" + std::to_string(item.price));
         if (style == BuyStyle::List)
         {
-            text.setPosition(glm::vec2(-0.63f, 0.40f - static_cast<float>(i) * 0.09f));
-            m_buyItemQuads[i]->setPosition(glm::vec2(-0.68f, 0.36f - static_cast<float>(i) * 0.09f));
-            m_buyItemQuads[i]->setSize(glm::vec2(1.35f, 0.085f));
+            text.setPosition(glm::vec2(-0.63f, 0.40f - static_cast<float>(i) * 0.083f));
+            m_buyItemQuads[i]->setPosition(glm::vec2(-0.68f, 0.36f - static_cast<float>(i) * 0.083f));
+            m_buyItemQuads[i]->setSize(glm::vec2(1.35f, 0.079f));
         }
         else if (style == BuyStyle::Radial)
         {
@@ -892,8 +893,8 @@ int Ui::buyItemAt(float x, float y) const
     {
         if (m_buyStyle == BuyStyle::List)
         {
-            const float rowY = 0.40f - static_cast<float>(i) * 0.09f;
-            if (x >= -0.68f && x <= 0.63f && y >= rowY - 0.035f && y <= rowY + 0.055f)
+            const float rowY = 0.40f - static_cast<float>(i) * 0.083f;
+            if (x >= -0.68f && x <= 0.63f && y >= rowY - 0.035f && y <= rowY + 0.048f)
                 return static_cast<int>(i);
         }
         else
@@ -916,6 +917,32 @@ void Ui::renderBuyOverlay(spear::ui::RenderContext ctx)
     m_buyPanelQuad->render(ctx);
     for (auto& card : m_buyItemQuads)
         card->render(ctx);
+}
+
+void Ui::prepareScopeOverlay(int width, int height)
+{
+    if (width <= 0 || height <= 0 ||
+        (m_scopeOverlay && width == m_scopeWidth && height == m_scopeHeight))
+        return;
+    const auto pixels = scopeMask(width, height);
+    auto texture = std::make_shared<spear::rendering::vulkan::STBTexture>(
+            m_device, m_physDevice, m_commandPool, m_graphicsQueue);
+    texture->loadFromRGBA(pixels.data(), width, height);
+    auto overlay = std::make_shared<spear::ui::vulkan::Quad2D>(
+            m_device, m_physDevice, m_descriptorPool, m_descriptorSetLayout, texture);
+    overlay->setPosition({-1.0f, -1.0f});
+    overlay->setSize({2.0f, 2.0f});
+    if (m_scopeOverlay)
+        vkDeviceWaitIdle(m_device);
+    m_scopeOverlay = std::move(overlay);
+    m_scopeWidth = width;
+    m_scopeHeight = height;
+}
+
+void Ui::renderScopeOverlay(spear::ui::RenderContext ctx)
+{
+    if (m_scopeOverlay)
+        m_scopeOverlay->render(ctx);
 }
 
 void Ui::renderPauseOverlay(spear::ui::RenderContext ctx, bool quitHovered,

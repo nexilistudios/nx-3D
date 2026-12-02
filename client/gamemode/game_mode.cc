@@ -89,10 +89,12 @@ void GameMode::updateRemoteAudioEvents(ClientApp& app)
         glm::vec3 pos(evt.x, evt.y, evt.z);
         if (evt.sound == audio::kSoundShoot ||
             (evt.sound >= audio::kSoundAk47 && evt.sound <= audio::kSoundMp5) ||
-            evt.sound == audio::kSoundLauncher)
+            evt.sound == audio::kSoundLauncher || evt.sound == audio::kSoundAwp)
         {
             if (auto* sound = app.gunshotSound(evt.sound))
                 sound->playAt(pos);
+            if (evt.sound == audio::kSoundAwp && app.awp_bolt_audio)
+                app.awp_bolt_audio->playAt(pos);
         }
         else if (evt.sound == audio::kSoundFootstep)
         {
