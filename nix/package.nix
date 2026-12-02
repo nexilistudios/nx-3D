@@ -58,10 +58,13 @@ stdenv.mkDerivation (finalAttrs: {
     );
   };
 
+  # The server's tests include client headers that pull in Spear's rendering
+  # types, so the check-enabled server needs Spear's headers even though it
+  # never compiles Spear itself.
   postUnpack = ''
     cp -r --no-preserve=mode ${nexilis-src} "$sourceRoot/nexilis"
   ''
-  + lib.optionalString isClient ''
+  + lib.optionalString (isClient || finalAttrs.doCheck) ''
     cp -r --no-preserve=mode ${spear-src} "$sourceRoot/spear"
   '';
 
