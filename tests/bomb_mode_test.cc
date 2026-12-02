@@ -322,12 +322,18 @@ int main()
     check(room->getPlayerTeam(10) == "Counter Terrorist" &&
                   room->getPlayerTeam(20) == "Terrorist",
           "Halftime did not swap sides");
-    nx3d::economy::Snapshot swappedInventory;
+    nx3d::economy::Snapshot swappedInventory, swappedTInventory, swappedQueuedInventory;
     check(nx3d::economy::decode(latestServerEvent(t, "economy"),
                                 swappedInventory) &&
+                  nx3d::economy::decode(latestServerEvent(ct, "economy"), swappedTInventory) &&
+                  nx3d::economy::decode(latestServerEvent(queued, "economy"),
+                                        swappedQueuedInventory) &&
+                  swappedInventory.money == nx3d::economy::kStartingMoney &&
+                  swappedTInventory.money == nx3d::economy::kStartingMoney &&
+                  swappedQueuedInventory.money == nx3d::economy::kStartingMoney &&
                   swappedInventory.primary.empty() && swappedInventory.secondary == "usp" &&
                   swappedInventory.objects.count("grenade") == 0,
-          "Halftime did not reset survivor equipment");
+          "Halftime did not reset money and survivor equipment");
     auto secondHalf = ct.consumeMatchEvents();
     check(bomb(secondHalf).round == 13 &&
                   bomb(secondHalf).counter_terrorist_score == 11,

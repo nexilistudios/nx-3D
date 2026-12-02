@@ -347,6 +347,7 @@ void BombMode::startRound(nexilis::server::Room& room)
             room.setPlayerTeam(id, team == kT ? kCT : kT);
         }
         m_swapping = false;
+        m_economy.resetMatch(room, m_players);
         std::swap(m_tScore, m_ctScore);
         auto user = m_players.empty() ? nullptr
                                       : nexilis::server::ClientStorage::getClientById(*m_players.begin());
