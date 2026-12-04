@@ -70,14 +70,23 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
-      - name: Read pinned Nexilis commit
-        id: nexilis
-        run: echo "sha=$(git rev-parse HEAD:nexilis)" >> "$GITHUB_OUTPUT"
+      - name: Read pinned submodule commits
+        id: submodules
+        run: |
+          echo "nexilis=$(git rev-parse HEAD:nexilis)" >> "$GITHUB_OUTPUT"
+          echo "spear=$(git rev-parse HEAD:spear)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           repository: nexilistudios/nexilis
-          ref: ${{ steps.nexilis.outputs.sha }}
+          ref: ${{ steps.submodules.outputs.nexilis }}
           path: nexilis
+          persist-credentials: false
+      # The smoke visibility test uses Spear headers in server-only builds.
+      - uses: actions/checkout@v4
+        with:
+          repository: NeuronActivation/spear
+          ref: ${{ steps.submodules.outputs.spear }}
+          path: spear
           persist-credentials: false
       - name: Install build dependencies
         run: |
