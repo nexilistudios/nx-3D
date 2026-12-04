@@ -730,7 +730,9 @@ void DeathmatchMode::installOverlay(ClientApp& app)
         if (app.currentState == ClientApp::State::Game && m_scoped && m_health > 0)
             app.ui->renderScopeOverlay(ctx);
         else if (app.currentState == ClientApp::State::Game && m_activeSlot <= 2 && m_health > 0)
-            app.crosshair->render(width, height, 0, 0, m_crosshairSpread); });
+            app.crosshair->render(width, height, 0, 0, m_crosshairSpread);
+        if (app.currentState == ClientApp::State::Game || app.currentState == ClientApp::State::Buy)
+            app.ui->killFeed().render(ctx); });
 }
 
 glm::vec3 DeathmatchMode::pickSpawnPoint()

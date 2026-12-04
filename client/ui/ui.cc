@@ -28,6 +28,8 @@ Ui::Ui(VkDevice device,
       m_fontPath(fontPath),
       m_renderer(device, physDevice, commandPool, graphicsQueue,
                  descriptorPool, descriptorSetLayout, fontPath, 24),
+      m_killFeed(device, physDevice, commandPool, graphicsQueue,
+                 descriptorPool, descriptorSetLayout, fontPath),
 
       titleText(device, physDevice, commandPool, graphicsQueue,
                 descriptorPool, descriptorSetLayout, fontPath, 32),
@@ -227,10 +229,10 @@ Ui::Ui(VkDevice device,
     matchStatusText.setPosition(glm::vec2(-0.52f, 0.78f));
     matchStatusText.setColor(SDL_Color{255, 220, 140, 255});
     bombText.setString("");
-    bombText.setPosition(glm::vec2(0.58f, 0.82f));
+    bombText.setPosition(glm::vec2(-0.98f, 0.82f));
     bombText.setColor(SDL_Color{255, 100, 60, 255});
     moneyText.setString("$800  |  B: Buy");
-    moneyText.setPosition(glm::vec2(0.56f, 0.69f));
+    moneyText.setPosition(glm::vec2(-0.98f, 0.69f));
     moneyText.setColor(SDL_Color{130, 255, 160, 255});
     fpsText.setString("");
     fpsText.setPosition(glm::vec2(-0.98f, 0.94f));
@@ -724,6 +726,7 @@ void Ui::setTeamRoster(const std::vector<LeaderboardEntry>& entries)
 void Ui::showGameHudTexts()
 {
     clear();
+    m_killFeed.clear();
     registerText(healthText);
     registerText(serverPlayerCountText);
     registerText(weaponHudText);

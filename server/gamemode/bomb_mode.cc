@@ -1,4 +1,5 @@
 #include <server/gamemode/bomb_mode.hh>
+#include <server/combat_damage.hh>
 #include <shared/bomb_damage.hh>
 #include <shared/bomb_sites.hh>
 #include <shared/player_rules.hh>
@@ -295,18 +296,7 @@ void BombMode::applyBombExplosionDamage(nexilis::server::Room& room)
         const float damage = nx3d::bombBlastDamage(std::sqrt(dx * dx + dy * dy + dz * dz));
         if (damage <= 0.0f)
             continue;
-        const bool killed = room.damagePlayer(id, damage);
-        nexilis::nx_data data{
-                static_cast<uint8_t>(nexilis::CommandType::room),
-                static_cast<uint8_t>(nexilis::RoomCommandType::Root::player_3D),
-                static_cast<uint8_t>(nexilis::RoomCommandType::PlayerType::shoot)};
-        nexilis::server::Command::ClientMsgType params{
-                {"target_id", boost::json::value(id)},
-                {"damage", boost::json::value(static_cast<double>(damage))},
-                {"new_health", boost::json::value(static_cast<double>(room.getPlayerHealth(id)))}};
-        room.broadcastToAll(nexilis::server::Command::createRoomCommand(
-                room.getId(), *victim, data, params, 0));
-        if (killed)
+        if (applyCombatDamage(room, nullptr, *victim, damage, "bomb"))
             recordDeath(room, 0, id);
     }
     publish(room);

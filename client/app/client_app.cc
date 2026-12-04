@@ -1083,6 +1083,7 @@ void ClientApp::updateChatMessages()
     if (chatRoomId != room_id)
     {
         clearBulletHoles();
+        ui->killFeed().clear();
         chatRoomId = room_id;
         chatMessagesConsumed = 0;
         chatMessages.clear();
@@ -1116,6 +1117,12 @@ void ClientApp::updateChatMessages()
             nx3d::economy::LauncherProjectile projectile;
             if (game_mode && nx3d::economy::decodeLauncher(payload, projectile))
                 game_mode->onLauncherFired(*this, projectile);
+        }
+        else if (event.event == nx3d::kill_feed::kEvent)
+        {
+            nx3d::kill_feed::Entry entry;
+            if (nx3d::kill_feed::decode(payload, entry))
+                ui->killFeed().add(std::move(entry), client_api.getClientId());
         }
         else if (event.event == "bullet_hole")
         {
@@ -1929,11 +1936,13 @@ void ClientApp::run()
         }
 
         const auto size = window.getSize();
-        if (currentState == State::Game && ui)
+        if ((currentState == State::Game || currentState == State::Buy) && ui)
         {
             int pixelWidth = 0, pixelHeight = 0;
             SDL_GetWindowSizeInPixels(window.getSDLWindow(), &pixelWidth, &pixelHeight);
-            ui->prepareScopeOverlay(pixelWidth, pixelHeight);
+            if (currentState == State::Game)
+                ui->prepareScopeOverlay(pixelWidth, pixelHeight);
+            ui->killFeed().prepare(pixelWidth, pixelHeight);
         }
         if (size.x > 0 && size.y > 0)
             camera.setAspectRatio(static_cast<float>(size.x) / static_cast<float>(size.y));
@@ -2096,6 +2105,11 @@ void ClientApp::run()
                 }
             }
             updateChatWindow(delta_time);
+        }
+        else if ((currentState == State::Paused || currentState == State::Settings) &&
+                 ready && client_api.clientInRoom())
+        {
+            updateChatMessages();
         }
 
         window.update();

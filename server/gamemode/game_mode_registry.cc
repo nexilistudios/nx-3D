@@ -1,5 +1,6 @@
 #include <server/gamemode/game_mode_registry.hh>
 
+#include <server/combat_damage.hh>
 #include <server/gamemode/authority.hh>
 #include <server/gamemode/bomb_mode.hh>
 #include <server/gamemode/deathmatch_mode.hh>
@@ -134,14 +135,16 @@ void GameModeRegistry::assignRoom(nexilis::server::Room& room, nx3d::GameMode ga
     room.setShotHandler([authorityPtr, modePtr, roomId](uint64_t id,
                                                         const nexilis::Vector3f& direction,
                                                         uint8_t slot, uint8_t action)
+                                -> std::optional<nexilis::server::Room::ShotHit>
                         {
-        auto r = nexilis::server::RoomStorage::getRoomById(roomId);
-        if (!r)
-            return std::optional<nexilis::server::Room::ShotHit>{};
-        const auto weapon = modePtr->weaponForSlot(id, slot);
-        return authorityPtr->fire(*r, id, direction, slot, action, weapon,
-                                  [modePtr, id, weapon]()
-                                  { modePtr->onAcceptedShot(id, weapon); }); });
+        if (auto r = nexilis::server::RoomStorage::getRoomById(roomId))
+        {
+            const auto weapon = modePtr->weaponForSlot(id, slot);
+            authorityPtr->fire(*r, id, direction, slot, action, weapon,
+                               [modePtr, id, weapon]() { modePtr->onAcceptedShot(id, weapon); });
+        }
+        // Authority applies damage and reports the weapon and headshot from the hit.
+        return std::nullopt; });
 
     room.setDeathHandler([modePtr, authorityPtr](nexilis::server::Room& r,
                                                  uint64_t killerId, uint64_t victimId)
@@ -249,22 +252,8 @@ void GameModeRegistry::update(float dt)
                     continue;
 
                 const float health = room->getPlayerHealth(playerId);
-                if (!room->damagePlayer(playerId, health))
-                    continue;
-
-                // Use the usual damage event so the victim's HUD updates in
-                // modes that leave dead players waiting for a new round.
-                nexilis::nx_data damageData{
-                        static_cast<uint8_t>(nexilis::CommandType::room),
-                        static_cast<uint8_t>(nexilis::RoomCommandType::Root::player_3D),
-                        static_cast<uint8_t>(nexilis::RoomCommandType::PlayerType::shoot)};
-                std::map<std::string, boost::json::value> params{
-                        {"target_id", boost::json::value(playerId)},
-                        {"damage", boost::json::value(static_cast<double>(health))},
-                        {"new_health", boost::json::value(0.0)}};
-                room->broadcastToAll(nexilis::server::Command::createRoomCommand(
-                        roomId, *player, damageData, params, 0));
-                room->onPlayerDied(0, playerId);
+                if (applyCombatDamage(*room, nullptr, *player, health, "fall"))
+                    room->onPlayerDied(0, playerId);
             }
             mode->update(*room, dt);
             m_authorities[roomId]->reconcile(*room);

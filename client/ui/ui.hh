@@ -1,6 +1,7 @@
 #ifndef NX3D_CLIENT_UI_UI_HH
 #define NX3D_CLIENT_UI_UI_HH
 
+#include <client/ui/kill_feed.hh>
 #include <spear/spear_vulkan.hh>
 #include <shared/economy.hh>
 #include <shared/gungame.hh>
@@ -56,6 +57,11 @@ public:
     spear::ui::vulkan::UIRenderer& renderer()
     {
         return m_renderer;
+    }
+
+    KillFeed& killFeed()
+    {
+        return m_killFeed;
     }
 
     void clear()
@@ -223,6 +229,7 @@ private:
     std::string m_fontPath;
 
     spear::ui::vulkan::UIRenderer m_renderer;
+    KillFeed m_killFeed;
     struct NameplateText
     {
         std::unique_ptr<spear::ui::vulkan::Text> text;

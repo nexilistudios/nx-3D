@@ -1,11 +1,11 @@
 #ifndef NX3D_SERVER_GAMEMODE_ECONOMY_HH
 #define NX3D_SERVER_GAMEMODE_ECONOMY_HH
 
+#include <server/combat_damage.hh>
 #include <shared/economy.hh>
 #include <server/room_event.hh>
 
 #include <nexilis/command_type.hh>
-#include <nexilis/room_command_type.hh>
 #include <nexilis/server/client_storage.hh>
 #include <nexilis/server/command/command.hh>
 #include <nexilis/server/room.hh>
@@ -424,18 +424,7 @@ public:
                     continue;
                 const float damage = nx3d::economy::kGrenadeMaxDamage *
                                      (1.0f - distance / nx3d::economy::kGrenadeBlastRadius);
-                const bool killed = room.damagePlayer(target, damage);
-                nexilis::nx_data damageData{
-                        static_cast<uint8_t>(nexilis::CommandType::room),
-                        static_cast<uint8_t>(nexilis::RoomCommandType::Root::player_3D),
-                        static_cast<uint8_t>(nexilis::RoomCommandType::PlayerType::shoot)};
-                nexilis::server::Command::ClientMsgType params{
-                        {"target_id", boost::json::value(target)},
-                        {"damage", boost::json::value(static_cast<double>(damage))},
-                        {"new_health", boost::json::value(static_cast<double>(room.getPlayerHealth(target)))}};
-                room.broadcastToAll(nexilis::server::Command::createRoomCommand(
-                        room.getId(), *owner, damageData, params, 0));
-                if (killed)
+                if (applyCombatDamage(room, owner.get(), *victim, damage, "grenade"))
                     room.onPlayerDied(grenade.owner, target);
             }
         }

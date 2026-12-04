@@ -1,5 +1,6 @@
 #include <server/gamemode/authority.hh>
 
+#include <server/combat_damage.hh>
 #include <shared/brush_mesh.hh>
 #include <shared/economy.hh>
 #include <shared/gungame.hh>
@@ -24,6 +25,7 @@
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <optional>
 #include <stdexcept>
 #include <unordered_set>
 #include <vector>
@@ -520,18 +522,7 @@ void Authority::update(nexilis::server::Room& room, float dt)
             if (distance >= launcherEffect.radius)
                 continue;
             const float damage = maxDamage * (1.0f - distance / launcherEffect.radius);
-            const bool killed = room.damagePlayer(id, damage);
-            nexilis::nx_data damageData{
-                    static_cast<uint8_t>(nexilis::CommandType::room),
-                    static_cast<uint8_t>(nexilis::RoomCommandType::Root::player_3D),
-                    static_cast<uint8_t>(nexilis::RoomCommandType::PlayerType::shoot)};
-            nexilis::server::Command::ClientMsgType params{
-                    {"target_id", boost::json::value(id)},
-                    {"damage", boost::json::value(static_cast<double>(damage))},
-                    {"new_health", boost::json::value(static_cast<double>(room.getPlayerHealth(id)))} };
-            room.broadcastToAll(nexilis::server::Command::createRoomCommand(
-                    room.getId(), *owner, damageData, params, 0));
-            if (killed)
+            if (applyCombatDamage(room, owner.get(), *victim, damage, "launcher"))
                 room.onPlayerDied(grenade.owner, id);
         }
     }
@@ -680,7 +671,7 @@ void Authority::refill(uint64_t playerId)
     }
 }
 
-std::optional<nexilis::server::Room::ShotHit> Authority::fire(
+void Authority::fire(
         nexilis::server::Room& room, uint64_t shooterId,
         const nexilis::Vector3f& direction, uint8_t slot, uint8_t action,
         const std::string& weapon, const std::function<void()>& onAcceptedShot)
@@ -689,18 +680,18 @@ std::optional<nexilis::server::Room::ShotHit> Authority::fire(
     if (!shooter || shooter->getRoomId() != room.getId() ||
         room.getPlayerHealth(shooterId) <= 0.0f || room.getPlayerTeam(shooterId).empty() ||
         (slot != 1 && slot != 2 && slot != 3) || (action != 0 && action != 1))
-        return std::nullopt;
+        return;
     const auto rule = weaponRule(weapon);
     const bool unlimitedAmmo = nx3d::gungame::hasUnlimitedAmmo(m_gameMode, weapon);
     if (!rule || (action == 1 && unlimitedAmmo))
-        return std::nullopt;
+        return;
     const auto now = std::chrono::steady_clock::now();
     bool reloadStarted = false;
     {
         std::lock_guard lock(m_mutex);
         auto it = m_players.find(shooterId);
         if (it == m_players.end())
-            return std::nullopt;
+            return;
         auto& state = it->second;
         WeaponState& gun = slot == 1 ? state.primary : slot == 2 ? state.secondary
                                                                  : state.knife;
@@ -736,10 +727,10 @@ std::optional<nexilis::server::Room::ShotHit> Authority::fire(
             if (!std::isfinite(aimLength) || aimLength < 0.5f || aimLength > 1.5f ||
                 gun.reloadEnd != std::chrono::steady_clock::time_point{} ||
                 (rule->magazine > 0 && gun.magazine <= 0))
-                return std::nullopt;
+                return;
             if (nexilis::server::GameplayLimits::get().getMaxShootingRate() > 0.0f &&
                 now - gun.lastShot < std::chrono::duration<float>(60.0f / rule->roundsPerMinute - 0.002f))
-                return std::nullopt;
+                return;
             gun.lastShot = now;
             state.activeWeapon = weapon;
             if (rule->magazine > 0 && !unlimitedAmmo)
@@ -751,7 +742,7 @@ std::optional<nexilis::server::Room::ShotHit> Authority::fire(
     {
         if (reloadStarted)
             publishAnimation(room, *shooter, "reloading", rule->reloadSeconds, weapon);
-        return std::nullopt;
+        return;
     }
     if (onAcceptedShot)
         onAcceptedShot();
@@ -774,7 +765,12 @@ std::optional<nexilis::server::Room::ShotHit> Authority::fire(
                                             : glm::vec3(0.0f, 1.0f, 0.0f);
         const glm::vec3 right = glm::normalize(glm::cross(aim, reference));
         const glm::vec3 up = glm::normalize(glm::cross(right, aim));
-        std::map<uint64_t, float> damageByTarget;
+        struct PelletHits
+        {
+            float damage = 0.0f;
+            bool hitHead = false;
+        };
+        std::map<uint64_t, PelletHits> hitsByTarget;
         for (const auto& pellet : kPellets)
         {
             const glm::vec3 ray = glm::normalize(aim + kSpread *
@@ -831,27 +827,21 @@ std::optional<nexilis::server::Room::ShotHit> Authority::fire(
                 continue;
             }
             if (targetId)
-                damageByTarget[targetId] += hitHead ? rule->headDamage :
-                                            hitLeg ? rule->legDamage : rule->damage;
+            {
+                auto& hits = hitsByTarget[targetId];
+                hits.damage += hitHead ? rule->headDamage : hitLeg ? rule->legDamage : rule->damage;
+                hits.hitHead |= hitHead;
+            }
         }
-        for (const auto& [targetId, rawDamage] : damageByTarget)
+        for (const auto& [targetId, hits] : hitsByTarget)
         {
-            const float damage = nexilis::server::GameplayLimits::get().clampDamage(rawDamage);
-            const bool killed = room.damagePlayer(targetId, damage);
-            const nexilis::nx_data damageData{
-                    static_cast<uint8_t>(nexilis::CommandType::room),
-                    static_cast<uint8_t>(nexilis::RoomCommandType::Root::player_3D),
-                    static_cast<uint8_t>(nexilis::RoomCommandType::PlayerType::shoot)};
-            nexilis::server::Command::ClientMsgType params{
-                    {"target_id", boost::json::value(targetId)},
-                    {"damage", boost::json::value(static_cast<double>(damage))},
-                    {"new_health", boost::json::value(static_cast<double>(room.getPlayerHealth(targetId)))}};
-            room.broadcastToAll(nexilis::server::Command::createRoomCommand(
-                    room.getId(), *shooter, damageData, params, 0));
-            if (killed)
+            auto victim = nexilis::server::ClientStorage::getClientById(targetId);
+            const float damage = nexilis::server::GameplayLimits::get().clampDamage(hits.damage);
+            if (victim && victim->getRoomId() == room.getId() &&
+                applyCombatDamage(room, shooter.get(), *victim, damage, weapon, hits.hitHead))
                 room.onPlayerDied(shooterId, targetId);
         }
-        return std::nullopt;
+        return;
     }
     const bool launcher = weapon == "launcher";
     const float range = launcher ? 1200.0f : rule->range;
@@ -901,7 +891,7 @@ std::optional<nexilis::server::Room::ShotHit> Authority::fire(
                 room.getId(), "launcher", nx3d::economy::encodeLauncher(
                         {shooterId, origin.x, origin.y, origin.z,
                          impact.x, impact.y, impact.z, flightSeconds})));
-        return std::nullopt;
+        return;
     }
     if (weapon != "knife")
     {
@@ -909,7 +899,7 @@ std::optional<nexilis::server::Room::ShotHit> Authority::fire(
         {
             const float normalLength = glm::length(surface->normal);
             if (!std::isfinite(normalLength) || normalLength < 0.9f)
-                return std::nullopt;
+                return;
             auto normal = surface->normal / normalLength;
             if (glm::dot(normal, aim) > 0.0f)
                 normal = -normal;
@@ -923,16 +913,25 @@ std::optional<nexilis::server::Room::ShotHit> Authority::fire(
             }
             room.broadcastToAll(nx3d::server::roomEvent(
                     room.getId(), "bullet_hole", nx3d::encodeBulletHole(hole)));
-            return std::nullopt;
+            return;
         }
     }
     if (!targetId)
-        return std::nullopt;
-    const float damage = hitHead && rule->headDamage > 0.0f ? rule->headDamage :
+        return;
+    auto victim = nexilis::server::ClientStorage::getClientById(targetId);
+    const auto targetTeam = room.getPlayerTeam(targetId);
+    if (!victim || victim->getRoomId() != room.getId() || targetTeam.empty() ||
+        (targetTeam == shooterTeam && !room.isTeamDamageEnabled()) ||
+        !room.canDamage(shooterId, targetId) || room.getPlayerHealth(shooterId) <= 0.0f)
+        return;
+    const bool headshot = hitHead && rule->headDamage > 0.0f;
+    const float damage = headshot ? rule->headDamage :
                          hitLeg && weapon != "knife" ?
                                  (rule->legDamage > 0.0f ? rule->legDamage : rule->damage * 0.5f) :
                                  rule->damage;
-    return nexilis::server::Room::ShotHit{targetId, damage};
+    const float clampedDamage = nexilis::server::GameplayLimits::get().clampDamage(damage);
+    if (applyCombatDamage(room, shooter.get(), *victim, clampedDamage, weapon, headshot))
+        room.onPlayerDied(shooterId, targetId);
 }
 
 void Authority::sendBulletHoles(nexilis::server::Room& room, uint64_t playerId)

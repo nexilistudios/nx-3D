@@ -10,7 +10,6 @@
 #include <deque>
 #include <functional>
 #include <mutex>
-#include <optional>
 #include <random>
 #include <string>
 #include <unordered_map>
@@ -40,10 +39,9 @@ public:
     bool equipWeapon(nexilis::server::Room& room, uint64_t playerId,
                      const std::string& weapon);
     void refill(uint64_t playerId);
-    std::optional<nexilis::server::Room::ShotHit> fire(
-            nexilis::server::Room& room, uint64_t shooterId,
-            const nexilis::Vector3f& direction, uint8_t slot, uint8_t action,
-            const std::string& weapon, const std::function<void()>& onAcceptedShot = {});
+    void fire(nexilis::server::Room& room, uint64_t shooterId,
+              const nexilis::Vector3f& direction, uint8_t slot, uint8_t action,
+              const std::string& weapon, const std::function<void()>& onAcceptedShot = {});
     void reconcile(const nexilis::server::Room& room);
     void sendBulletHoles(nexilis::server::Room& room, uint64_t playerId);
     void resetBulletHoles(nexilis::server::Room& room);

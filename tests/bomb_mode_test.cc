@@ -4,6 +4,7 @@
 #include <shared/bomb_sites.hh>
 #include <shared/bomb_damage.hh>
 #include <shared/bullet_hole.hh>
+#include <shared/kill_feed.hh>
 #include <shared/player_rules.hh>
 #include <tests/server_event_test.hh>
 
@@ -366,6 +367,11 @@ int main()
     check(std::any_of(blastEvents.begin(), blastEvents.end(), [](const auto& event)
                       { return event.target_id == 10 && event.damage > 0.0f; }),
           "Bomb damage event did not reach clients");
+    nx3d::kill_feed::Entry bombKill;
+    check(nx3d::kill_feed::decode(latestServerEvent(t, "kill_feed"), bombKill) &&
+                  bombKill.killerId == 0 && bombKill.victimId == 20 &&
+                  bombKill.weapon == "bomb" && !bombKill.headshot,
+          "Bomb death was announced with the wrong kill feed details");
     check(room->canDamage(30, 10), "Living players could not deal post-round damage");
     check(room->damagePlayer(10, 100.0f), "Post-round hit did not kill");
     room->onPlayerDied(30, 10);

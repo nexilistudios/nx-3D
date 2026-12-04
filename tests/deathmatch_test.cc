@@ -8,6 +8,7 @@
 #include <shared/bullet_hole.hh>
 #include <shared/fall_death.hh>
 #include <shared/gungame.hh>
+#include <shared/kill_feed.hh>
 #include <shared/player_rules.hh>
 
 #include <nexilis/client/packet.hh>
@@ -203,6 +204,10 @@ int main()
         const auto bodyDamage = victim.consumeDamageEvents();
         require(bodyDamage.size() == 1 && bodyDamage.front().damage == 35.0f,
                 "Desert Eagle body hit changed damage");
+        const auto nonlethalEvents = victim.consumeServerRoomEvents();
+        require(std::none_of(nonlethalEvents.begin(), nonlethalEvents.end(),
+                             [](const auto& event) { return event.event == nx3d::kill_feed::kEvent; }),
+                "A nonlethal hit was announced in the kill feed");
         room->resetPlayerHealth(20);
         server::ClientStorage::getClientById(20)->getObject3D().setPosition(
                 Vector3f{-587.0f, 247.0f, 700.0f});
@@ -453,6 +458,11 @@ int main()
         Registry::update(1.0f / 60.0f);
         require(room->getPlayerDeaths(20) == 101, "Falling did not count as a death");
         require(room->getPlayerKills(10) == 100, "Falling credited another player with a kill");
+        nx3d::kill_feed::Entry kill;
+        require(nx3d::kill_feed::decode(latestServerEvent(victim, "kill_feed"), kill) &&
+                        kill.killerId == 0 && kill.victimId == 20 && kill.victim == "player_20" &&
+                        kill.weapon == "fall" && !kill.headshot,
+                "Fall death was announced with the wrong kill feed details");
         require(victim.consumeDamageEvents().size() == 1, "Falling did not send damage");
         require(victim.consumeRespawnEvents().empty(), "Falling respawned too early");
         Registry::update(2.1f);
@@ -518,6 +528,11 @@ int main()
                                          " dealt " + (hits.empty() ? "no damage" :
                                          std::to_string(hits.front().damage)) +
                                          " instead of " + std::to_string(shot[2]));
+            if (room->getPlayerHealth(20) == 0.0f)
+                require(nx3d::kill_feed::decode(latestServerEvent(victim, "kill_feed"), kill) &&
+                                kill.killerId == 10 && kill.victimId == 20 && kill.weapon == "awp" &&
+                                kill.headshot == (shot[2] == 300.0f),
+                        "Kill feed did not distinguish AWP body kills and headshots");
         }
         require(room->onPlayerAction(10, nx3d::economy::kDropPrimaryAction),
                 "AWP could not be dropped");
@@ -720,6 +735,12 @@ int main()
         auto gunGameDamage = victim.consumeDamageEvents();
         require(gunGameDamage.size() == 1 && gunGameDamage.front().damage == 100.0f,
                 "Glock headshot did not deal 100 damage");
+        const auto glockKill = latestServerEvent(victim, "kill_feed");
+        require(glockKill == latestServerEvent(shooter, "kill_feed") &&
+                        nx3d::kill_feed::decode(glockKill, kill) && kill.killerId == 10 &&
+                        kill.killer == "Mägi 🚀" && kill.victimId == 20 && kill.victim == "player_20" &&
+                        kill.weapon == "glock" && kill.headshot,
+                "Gun Game did not announce the killing weapon and both names to the room");
         for (int kill = 1; kill <= 3; ++kill)
         {
             for (int shot = 0; shot < 5 && room->getPlayerHealth(20) > 0.0f; ++shot)
@@ -799,6 +820,19 @@ int main()
                         std::any_of(gunGameDamage.begin(), gunGameDamage.end(), [](const auto& hit)
                                     { return hit.target_id == 20 && hit.damage > 100.0f; }),
                 "Gun Game launcher did not kill a full-health opponent with one blast");
+        const auto blastEvents = victim.consumeServerRoomEvents();
+        int launcherKills = 0;
+        for (const auto& event : blastEvents)
+        {
+            if (event.event != nx3d::kill_feed::kEvent)
+                continue;
+            require(event.payload.is_string() && nx3d::kill_feed::decode(event.payload.as_string(), kill) &&
+                            kill.weapon == "launcher" && kill.killerId == 10 && !kill.headshot,
+                    "Launcher blast was announced with the wrong kill feed details");
+            if (kill.victimId == 20)
+                ++launcherKills;
+        }
+        require(launcherKills == 1, "A victim was announced more or less than once for the launcher kill");
         require(nx3d::economy::decode(latestServerEvent(shooter, "economy"), gunGameStage) &&
                         gunGameStage.weapon == "knife",
                 "Gun Game launcher kill did not advance to the knife");

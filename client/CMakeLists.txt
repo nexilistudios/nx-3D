@@ -10,6 +10,9 @@ set(CMAKE_PREFIX_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../nexilis/nexilis/build/")
 
 include(../cmake/Nexilis.cmake)
 
+find_package(SDL3 REQUIRED)
+find_package(SDL3_image REQUIRED)
+find_package(SDL3_ttf REQUIRED)
 add_subdirectory(../spear/engine spear_engine)
 
 get_target_property(_spear_links spear INTERFACE_LINK_LIBRARIES)
@@ -66,7 +69,7 @@ else()
 endif()
 target_include_directories(nx_3D_client PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/..")
 target_compile_definitions(nx_3D_client PRIVATE PROJECT_ROOT="${PROJECT_ROOT}")
-target_link_libraries(nx_3D_client PRIVATE Nexilis::nexilis spear)
+target_link_libraries(nx_3D_client PRIVATE Nexilis::nexilis spear SDL3::SDL3 SDL3_image::SDL3_image SDL3_ttf::SDL3_ttf)
 if(WIN32)
   target_link_libraries(nx_3D_client PRIVATE ws2_32)
 endif()
