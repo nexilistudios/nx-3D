@@ -22,6 +22,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <stdexcept>
 #include <unordered_set>
 #include <vector>
@@ -755,6 +756,99 @@ std::optional<nexilis::server::Room::ShotHit> Authority::fire(
     const glm::vec3 origin = asGlm(shooter->getObject3D().getPosition());
     const glm::vec3 aim = glm::normalize(asGlm(direction));
     const auto shooterTeam = room.getPlayerTeam(shooterId);
+    if (weapon == "shotgun")
+    {
+        constexpr float kRange = 1200.0f;
+        constexpr float kSpread = 0.055f;
+        constexpr std::array<glm::vec2, 9> kPellets{{
+                {0.0f, 0.0f}, {1.0f, 0.0f}, {-1.0f, 0.0f},
+                {0.0f, 1.0f}, {0.0f, -1.0f},
+                {0.7f, 0.7f}, {-0.7f, 0.7f},
+                {0.7f, -0.7f}, {-0.7f, -0.7f}}};
+        const glm::vec3 reference = std::abs(aim.y) > 0.98f
+                                            ? glm::vec3(1.0f, 0.0f, 0.0f)
+                                            : glm::vec3(0.0f, 1.0f, 0.0f);
+        const glm::vec3 right = glm::normalize(glm::cross(aim, reference));
+        const glm::vec3 up = glm::normalize(glm::cross(right, aim));
+        std::map<uint64_t, float> damageByTarget;
+        for (const auto& pellet : kPellets)
+        {
+            const glm::vec3 ray = glm::normalize(aim + kSpread *
+                    (right * pellet.x + up * pellet.y));
+            float closest = kRange;
+            uint64_t targetId = 0;
+            bool hitHead = false, hitLeg = false;
+            for (auto id : room.getClients())
+            {
+                if (id == shooterId || room.getPlayerHealth(id) <= 0.0f ||
+                    (room.getPlayerTeam(id) == shooterTeam && !room.isTeamDamageEnabled()) ||
+                    !room.canDamage(shooterId, id))
+                    continue;
+                auto target = nexilis::server::ClientStorage::getClientById(id);
+                if (!target)
+                    continue;
+                bool crouched = false;
+                {
+                    std::lock_guard lock(m_mutex);
+                    if (auto it = m_players.find(id); it != m_players.end())
+                        crouched = it->second.crouched;
+                }
+                const auto hit = nx3d::playerHit(origin, ray,
+                        asGlm(target->getObject3D().getPosition()),
+                        target->getObject3D().getYaw(),
+                        crouched ? nx3d::kCrouchingEyeHeight : nx3d::kStandingEyeHeight);
+                if (hit.distance < closest)
+                {
+                    closest = hit.distance;
+                    targetId = id;
+                    hitHead = hit.head;
+                    hitLeg = hit.leg;
+                }
+            }
+            if (auto surface = mapPhysics(m_shipment).rayHit(origin, origin + ray * closest))
+            {
+                const float normalLength = glm::length(surface->normal);
+                if (std::isfinite(normalLength) && normalLength >= 0.9f)
+                {
+                    auto normal = surface->normal / normalLength;
+                    if (glm::dot(normal, ray) > 0.0f)
+                        normal = -normal;
+                    nx3d::BulletHole hole;
+                    {
+                        std::lock_guard lock(m_mutex);
+                        hole = {m_nextBulletHoleId++, surface->position, normal};
+                        m_bulletHoles.push_back(hole);
+                        if (m_bulletHoles.size() > nx3d::kMaxBulletHoles)
+                            m_bulletHoles.pop_front();
+                    }
+                    room.broadcastToAll(nx3d::server::roomEvent(
+                            room.getId(), "bullet_hole", nx3d::encodeBulletHole(hole)));
+                }
+                continue;
+            }
+            if (targetId)
+                damageByTarget[targetId] += hitHead ? rule->headDamage :
+                                            hitLeg ? rule->legDamage : rule->damage;
+        }
+        for (const auto& [targetId, rawDamage] : damageByTarget)
+        {
+            const float damage = nexilis::server::GameplayLimits::get().clampDamage(rawDamage);
+            const bool killed = room.damagePlayer(targetId, damage);
+            const nexilis::nx_data damageData{
+                    static_cast<uint8_t>(nexilis::CommandType::room),
+                    static_cast<uint8_t>(nexilis::RoomCommandType::Root::player_3D),
+                    static_cast<uint8_t>(nexilis::RoomCommandType::PlayerType::shoot)};
+            nexilis::server::Command::ClientMsgType params{
+                    {"target_id", boost::json::value(targetId)},
+                    {"damage", boost::json::value(static_cast<double>(damage))},
+                    {"new_health", boost::json::value(static_cast<double>(room.getPlayerHealth(targetId)))}};
+            room.broadcastToAll(nexilis::server::Command::createRoomCommand(
+                    room.getId(), *shooter, damageData, params, 0));
+            if (killed)
+                room.onPlayerDied(shooterId, targetId);
+        }
+        return std::nullopt;
+    }
     const bool launcher = weapon == "launcher";
     const float range = launcher ? 1200.0f : rule->range;
     float closest = range;

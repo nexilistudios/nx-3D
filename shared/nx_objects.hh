@@ -65,7 +65,7 @@ struct NXObject
     NXObjectEffect effect;
 };
 
-inline constexpr std::array<NXObject, 16> kNXObjects{{
+inline constexpr std::array<NXObject, 17> kNXObjects{{
     {"ak47", "AK-47", NXObjectKind::firearm, 1, 14, 2700, "Terrorist",
      {"weapons/ak47.obj", "weapons/ak47.mtl", "weapons/ak47.obj", "weapons/ak47.mtl", 7.4f, .50f, {0,-.05f,.20f}, {.68f,-.58f,2.25f}, {-10,33,-12}, {1,4.4f,11.7f}},
      {600,30,3,2.5f,35,true,200}},
@@ -90,6 +90,9 @@ inline constexpr std::array<NXObject, 16> kNXObjects{{
     {"awp", "AWP", NXObjectKind::firearm, 1, 23, 4750, "",
      {"weapons/awp.obj", "weapons/awp.mtl", "weapons/awp.obj", "weapons/awp.mtl", 7.2f, .48f, {0,-.04f,.25f}, {.68f,-.59f,2.25f}, {-10,33,-12}, {1.5f,3.8f,13.0f}},
      {70,10,3,3.5f,100,false,300,70}},
+    {"shotgun", "M870 Shotgun", NXObjectKind::firearm, 1, 24, 2000, "",
+     {"weapons/shotgun.obj", "weapons/shotgun.mtl", "weapons/shotgun.obj", "weapons/shotgun.mtl", 7.8f, .53f, {0,-.06f,.15f}, {.68f,-.59f,2.25f}, {-10,33,-12}, {1.7f,3.2f,11.0f}},
+     {70,8,3,3.2f,14,false,20,7}},
     {"launcher", "Grenade Launcher", NXObjectKind::firearm, 1, 21, 3200, "",
      {"weapons/launcher.obj", "weapons/launcher.mtl", "weapons/launcher.obj", "weapons/launcher.mtl", 7.5f, .52f, {0,-.08f,.18f}, {.68f,-.59f,2.25f}, {-10,33,-12}, {1.5f,4.0f,10}},
      {75,1,5,2.8f,0,false}, {1,0,0,190,90}},

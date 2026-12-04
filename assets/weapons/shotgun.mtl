@@ -1,0 +1,24 @@
+# Original material palette with 1-pixel diffuse swatches
+newmtl shotgun_rubber
+Ka 0.016 0.017 0.018
+Kd 0.035 0.038 0.040
+map_Kd shotgun_rubber.png
+Ks 0.18 0.18 0.18
+Ns 32
+illum 2
+
+newmtl shotgun_steel
+Ka 0.045 0.054 0.059
+Kd 0.100 0.120 0.130
+map_Kd shotgun_steel.png
+Ks 0.18 0.18 0.18
+Ns 32
+illum 2
+
+newmtl shotgun_wood
+Ka 0.131 0.077 0.041
+Kd 0.290 0.170 0.090
+map_Kd shotgun_wood.png
+Ks 0.18 0.18 0.18
+Ns 32
+illum 2

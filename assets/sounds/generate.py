@@ -203,6 +203,24 @@ def awp_bolt() -> list[float]:
     return result
 
 
+def shotgun() -> list[float]:
+    """Heavy 12-gauge report followed by a distinct pump stroke and shell click."""
+    rng = random.Random(913)
+    result = gunshot(912, 0.72, 58.0, 1.65, 2.1, 1.7, 0.0, 0.0)
+    for start, duration, strength, pitch in (
+        (0.27, 0.16, 0.48, 720.0),
+        (0.48, 0.12, 0.55, 950.0),
+        (0.60, 0.055, 0.65, 1900.0),
+    ):
+        base = int(start * RATE)
+        for offset in range(int(duration * RATE)):
+            t = offset / RATE
+            scrape = rng.uniform(-1.0, 1.0) * math.sin(math.pi * t / duration) ** 2
+            click = math.sin(2.0 * math.pi * pitch * t) * math.exp(-t * 58.0)
+            result[base + offset] += strength * (0.45 * scrape + 0.55 * click)
+    return result
+
+
 def smoke() -> list[float]:
     """A canister pop and a short hiss as the smoke cloud starts spreading."""
     rng = random.Random(407)
@@ -230,6 +248,7 @@ if __name__ == "__main__":
     save("empty_trigger.wav", empty_trigger())
     save("smoke.wav", smoke())
     save("awp_bolt.wav", awp_bolt())
+    save("shotgun.wav", shotgun())
     for name, settings in {
         # Rifle reports are longer and deeper; the M16 has a brighter snap.
         "ak47": (401, 0.36, 112.0, 1.05, 1.10, 1.15, 0.24, 0.060),

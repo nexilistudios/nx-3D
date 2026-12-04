@@ -836,9 +836,9 @@ void Ui::showBuyMenu(BuyStyle style, const nx3d::economy::Snapshot& state,
         text.setString(std::string(item.name) + "  $" + std::to_string(item.price));
         if (style == BuyStyle::List)
         {
-            text.setPosition(glm::vec2(-0.63f, 0.40f - static_cast<float>(i) * 0.083f));
-            m_buyItemQuads[i]->setPosition(glm::vec2(-0.68f, 0.36f - static_cast<float>(i) * 0.083f));
-            m_buyItemQuads[i]->setSize(glm::vec2(1.35f, 0.079f));
+            text.setPosition(glm::vec2(-0.63f, 0.40f - static_cast<float>(i) * 0.077f));
+            m_buyItemQuads[i]->setPosition(glm::vec2(-0.68f, 0.36f - static_cast<float>(i) * 0.077f));
+            m_buyItemQuads[i]->setSize(glm::vec2(1.35f, 0.073f));
         }
         else if (style == BuyStyle::Radial)
         {
@@ -893,8 +893,8 @@ int Ui::buyItemAt(float x, float y) const
     {
         if (m_buyStyle == BuyStyle::List)
         {
-            const float rowY = 0.40f - static_cast<float>(i) * 0.083f;
-            if (x >= -0.68f && x <= 0.63f && y >= rowY - 0.035f && y <= rowY + 0.048f)
+            const float rowY = 0.40f - static_cast<float>(i) * 0.077f;
+            if (x >= -0.68f && x <= 0.63f && y >= rowY - 0.034f && y <= rowY + 0.043f)
                 return static_cast<int>(i);
         }
         else

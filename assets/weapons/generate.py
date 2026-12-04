@@ -40,6 +40,9 @@ MATERIALS = {
     "awp_stock": (0.16, 0.21, 0.16),
     "awp_metal": (0.12, 0.14, 0.14),
     "awp_scope": (0.035, 0.045, 0.05),
+    "shotgun_wood": (0.29, 0.17, 0.09),
+    "shotgun_steel": (0.10, 0.12, 0.13),
+    "shotgun_rubber": (0.035, 0.038, 0.04),
 }
 
 
@@ -334,6 +337,32 @@ def awp():
     return gun
 
 
+def shotgun():
+    gun = Mesh()
+    # M870-style pump shotgun: wooden butt and fore-end, steel receiver,
+    # long smoothbore barrel, and a parallel tubular magazine.
+    gun.box(-.16, .16, -.14, .13, -.48, .47, "shotgun_steel")
+    gun.silhouette([(-.42, .08), (-.75, .10), (-1.38, -.03),
+                    (-1.46, -.28), (-.85, -.28), (-.43, -.15)],
+                   .12, "shotgun_wood")
+    gun.box(-.17, .17, -.29, -.23, -1.48, -1.42, "shotgun_rubber")
+    gun.silhouette([(-.28, -.13), (-.48, -.16), (-.61, -.59),
+                    (-.43, -.64), (-.20, -.29)], .08, "shotgun_wood")
+    gun.box(-.035, .035, -.34, -.19, -.04, .06, "shotgun_rubber")
+    gun.box(-.18, .18, -.12, .13, .39, .76, "shotgun_steel")
+    gun.cylinder_z(.55, 2.45, .083, .025, "shotgun_steel", 14)
+    gun.cylinder_z(2.40, 2.51, .092, .025, "shotgun_rubber", 14)
+    gun.cylinder_z(.56, 1.77, .067, -.17, "shotgun_steel", 12)
+    gun.box(-.028, .028, .115, .145, .73, 2.35, "shotgun_steel")
+    gun.box(-.026, .026, .145, .23, 2.32, 2.37, "shotgun_steel")
+    gun.part = "magazine"
+    gun.box(-.17, .17, -.26, -.085, .75, 1.54, "shotgun_wood")
+    for z in (.84, .98, 1.12, 1.26, 1.40):
+        gun.box(-.178, -.17, -.23, -.12, z, z + .035, "shotgun_rubber")
+        gun.box(.17, .178, -.23, -.12, z, z + .035, "shotgun_rubber")
+    return gun
+
+
 def main():
     output = Path(__file__).resolve().parent
     ak47().write("ak47", output)
@@ -343,6 +372,7 @@ def main():
     mp5().write("mp5", output)
     m60().write("m60", output)
     awp().write("awp", output)
+    shotgun().write("shotgun", output)
     launcher().write("launcher", output)
 
 

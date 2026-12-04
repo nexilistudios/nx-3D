@@ -16,7 +16,12 @@ void require(bool ok, const char* message)
 int main()
 {
     using namespace nx3d::economy;
-    require(kItems.size() == 14, "Buy catalog changed unexpectedly");
+    require(kItems.size() == 15, "Buy catalog changed unexpectedly");
+    const auto* shotgun = nx3d::findNXObject("shotgun");
+    require(shotgun && shotgun->combat.magazineSize == 8 &&
+                    shotgun->combat.damage == 14.0f &&
+                    itemForAction(24)->object == shotgun,
+            "Shotgun magazine, pellet damage, or purchase action is incorrect");
     const auto* awp = nx3d::findNXObject("awp");
     require(awp && awp->combat.magazineSize == 10 &&
                     awp->combat.damage == 100.0f &&
@@ -36,7 +41,8 @@ int main()
             "Starter pistols do not match teams");
     require(isSecondary("glock") && isSecondary("usp") && isSecondary("deagle") &&
                     !isSecondary("mp5") && !isSecondary("ak47") &&
-                    !isSecondary("launcher") && !isSecondary("m60") && !isSecondary("awp"),
+                    !isSecondary("launcher") && !isSecondary("m60") &&
+                    !isSecondary("awp") && !isSecondary("shotgun"),
             "Weapon slot classification is wrong");
     require(itemForAction(19)->kind == ItemKind::grenade &&
                     itemForAction(20)->kind == ItemKind::grenade &&

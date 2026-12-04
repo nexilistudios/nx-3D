@@ -172,8 +172,8 @@ ClientApp::ClientApp(const std::string& initialServerAddress, const std::string&
 
     // --- Audio ---
     audio_system.init();
-    constexpr std::array<const char*, 8> shots = {
-            "ak47", "m16", "glock", "usp", "deagle", "mp5", "launcher", "awp"};
+    constexpr std::array<const char*, 9> shots = {
+            "ak47", "m16", "glock", "usp", "deagle", "mp5", "launcher", "awp", "shotgun"};
     for (std::size_t i = 0; i < shots.size(); ++i)
     {
         gunshot_audio[i] = std::make_unique<spear::audio::Sound>(
@@ -645,7 +645,7 @@ void ClientApp::applyAudioVolume()
 {
     for (std::size_t i = 0; i < gunshot_audio.size(); ++i)
         if (gunshot_audio[i])
-            gunshot_audio[i]->setVolume((i == 7 ? 1.0f : 0.8f) * std::sqrt(audioVolume));
+            gunshot_audio[i]->setVolume((i >= 7 ? 1.0f : 0.8f) * std::sqrt(audioVolume));
     if (awp_bolt_audio)
         awp_bolt_audio->setVolume(0.7f * std::sqrt(audioVolume));
     if (hitmarker_audio)
@@ -686,6 +686,7 @@ spear::audio::Sound* ClientApp::gunshotSound(uint8_t sound)
     if (sound == audio::kSoundShoot) sound = audio::kSoundAk47;
     if (sound == audio::kSoundLauncher) return gunshot_audio[6].get();
     if (sound == audio::kSoundAwp) return gunshot_audio[7].get();
+    if (sound == audio::kSoundShotgun) return gunshot_audio[8].get();
     if (sound < audio::kSoundAk47 || sound > audio::kSoundMp5) return nullptr;
     return gunshot_audio[sound - audio::kSoundAk47].get();
 }

@@ -141,6 +141,7 @@ int main()
         require(!room->canBroadcast(10, "", false), "Empty chat was accepted");
         require(room->canEmitAudioEvent(10, 4, Vector3f{}), "Player shot audio was rejected");
         require(room->canEmitAudioEvent(10, 12, Vector3f{}), "AWP shot audio was rejected");
+        require(room->canEmitAudioEvent(10, 13, Vector3f{}), "Shotgun audio was rejected");
         require(!room->canEmitAudioEvent(10, 255, Vector3f{}), "Unknown audio was accepted");
         server::ServerConfig settings;
         // This fixture fires hundreds of shots back-to-back to exercise
@@ -471,6 +472,30 @@ int main()
 
         room->resetPlayerHealth(20);
         shopper->getObject3D().setPosition(Vector3f{-592.0f, 192.0f, 764.0f});
+        fallingPlayer->getObject3D().setPosition(Vector3f{-592.0f, 192.0f, 764.0f});
+        require(room->onPlayerAction(10, 24) &&
+                        room->onPlayerAction(10, nx3d::economy::kEquipPrimaryAction),
+                "Shotgun could not be bought and equipped");
+        fallingPlayer->getObject3D().setPosition(Vector3f{-592.0f, 215.0f, 700.0f});
+        victim.consumeDamageEvents();
+        require(sendAsShooter(client::Packet::Room::Player3D::fire(
+                        shooter, Vector3f{0.0f, 0.0f, -1.0f}, 1)) ==
+                        server::CommandResult::success,
+                "Shotgun blast was rejected");
+        const auto shotgunHits = victim.consumeDamageEvents();
+        require(shotgunHits.size() == 1 && shotgunHits.front().damage > 40.0f &&
+                        shotgunHits.front().new_health == room->getPlayerHealth(20),
+                "Shotgun pellets did not combine into one authoritative damage event");
+        require(room->onPlayerAction(10, nx3d::economy::kDropPrimaryAction),
+                "Shotgun could not be dropped");
+        const auto droppedShotgun = std::find_if(room->getGameItems().begin(),
+                                                 room->getGameItems().end(),
+                                                 [](const auto& item)
+                                                 { return item.getType().starts_with("shotgun:"); });
+        require(droppedShotgun != room->getGameItems().end() &&
+                        droppedShotgun->getType() == nx3d::ammunition::encodePickup("shotgun", 7, 24),
+                "Shotgun did not consume one shell from its eight-round tube");
+        room->resetPlayerHealth(20);
         fallingPlayer->getObject3D().setPosition(Vector3f{-592.0f, 192.0f, 764.0f});
         require(room->onPlayerAction(10, 23) &&
                         room->onPlayerAction(10, nx3d::economy::kEquipPrimaryAction),

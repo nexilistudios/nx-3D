@@ -82,8 +82,9 @@ int main()
         validate("mp5", 120, 200, 3, -1.0f, 1.5f);
         validate("m60", 200, 300, 3, -1.3f, 2.2f);
         validate("awp", 200, 300, 3, -1.3f, 2.6f);
+        validate("shotgun", 200, 300, 3, -1.3f, 2.4f);
         validate("launcher", 120, 200, 3, -0.9f, 1.7f);
-        for (const auto& gun : {"ak47", "m16", "glock", "usp", "deagle", "mp5", "m60", "awp", "launcher"})
+        for (const auto& gun : {"ak47", "m16", "glock", "usp", "deagle", "mp5", "m60", "awp", "shotgun", "launcher"})
             validateReloadParts(gun);
         validate("knife", 20, 16, 2, -0.8f, 0.7f);
         validate("grenade", 20, 16, 2, -0.15f, 0.15f);

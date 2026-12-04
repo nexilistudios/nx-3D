@@ -58,6 +58,7 @@ inline constexpr uint8_t kSoundMp5 = 9;
 inline constexpr uint8_t kSoundDefusing = 10;
 inline constexpr uint8_t kSoundLauncher = 11;
 inline constexpr uint8_t kSoundAwp = 12;
+inline constexpr uint8_t kSoundShotgun = 13;
 inline constexpr uint8_t shotSoundForWeapon(const std::string_view type)
 {
     if (type == "m16") return kSoundM16;
@@ -68,6 +69,7 @@ inline constexpr uint8_t shotSoundForWeapon(const std::string_view type)
     if (type == "mp5") return kSoundMp5;
     if (type == "launcher") return kSoundLauncher;
     if (type == "awp") return kSoundAwp;
+    if (type == "shotgun") return kSoundShotgun;
     return kSoundAk47;
 }
 } // namespace audio
@@ -138,7 +140,7 @@ public:
     VkDescriptorPool descriptorPool = VK_NULL_HANDLE;
     VkDescriptorSetLayout descriptorSetLayout = VK_NULL_HANDLE;
     spear::audio::AudioSystem audio_system;
-    std::array<std::unique_ptr<spear::audio::Sound>, 8> gunshot_audio;
+    std::array<std::unique_ptr<spear::audio::Sound>, 9> gunshot_audio;
     spear::audio::Sound* gunshotSound(uint8_t sound);
     std::unique_ptr<spear::audio::Sound> awp_bolt_audio;
     std::unique_ptr<spear::audio::Sound> hitmarker_audio;
