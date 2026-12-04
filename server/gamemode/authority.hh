@@ -3,6 +3,7 @@
 
 #include <nexilis/server/room.hh>
 #include <shared/bullet_hole.hh>
+#include <shared/gamemode.hh>
 
 #include <chrono>
 #include <cstdint>
@@ -28,9 +29,9 @@ public:
         int magazine;
         int reserve;
     };
-    explicit Authority(bool shipment = false);
+    explicit Authority(bool shipment, nx3d::GameMode gameMode);
     void spawn(nexilis::server::Room& room, uint64_t playerId,
-               bool preserveEquipment = false, bool gunGame = false);
+               bool preserveEquipment);
     bool move(nexilis::server::Room& room, uint64_t playerId,
               const nexilis::Vector3f& input, float yaw);
     void update(nexilis::server::Room& room, float dt);
@@ -48,7 +49,8 @@ public:
     void resetBulletHoles(nexilis::server::Room& room);
 
 private:
-    bool m_shipment = false;
+    bool m_shipment;
+    nx3d::GameMode m_gameMode;
     struct WeaponState
     {
         std::string type;

@@ -541,11 +541,19 @@ int main()
         require(nx3d::economy::decodeLauncher(latestServerEvent(victim, "launcher"), projectile) &&
                         projectile.owner == 10 && projectile.flightSeconds > 0.0f,
                 "Launcher projectile was not broadcast");
+        require(sendAsShooter(client::Packet::Room::Player3D::fire(
+                        shooter, Vector3f{0.0f, 0.0f, -1.0f}, 1)) ==
+                        server::CommandResult::success,
+                "Deathmatch launcher shot command failed");
+        const auto emptyLauncherEvents = victim.consumeServerRoomEvents();
+        require(std::none_of(emptyLauncherEvents.begin(), emptyLauncherEvents.end(),
+                             [](const auto& event) { return event.event == "launcher"; }),
+                "Deathmatch launcher fired again without reloading");
         require(room->getPlayerHealth(20) == 100.0f,
                 "Launcher exploded before its projectile arrived");
         Registry::update(projectile.flightSeconds + 0.01f);
-        require(room->getPlayerHealth(20) < 100.0f,
-                "Launcher projectile did not explode on arrival");
+        require(room->getPlayerHealth(20) > 0.0f && room->getPlayerHealth(20) < 100.0f,
+                "Deathmatch launcher blast did not deal nonlethal damage to a full-health opponent");
         require(room->getPlayerHealth(10) < 100.0f,
                 "Own launcher projectile did not cause self damage");
 
@@ -589,10 +597,18 @@ int main()
         require(nx3d::gungame::weaponForKills(1) == "deagle" &&
                         nx3d::gungame::weaponForKills(5) == "m60" &&
                         nx3d::gungame::weaponForKills(6) == "awp" &&
-                        nx3d::gungame::weaponForKills(7) == "launcher",
+                        nx3d::gungame::weaponForKills(7) == "shotgun" &&
+                        nx3d::gungame::weaponForKills(8) == "launcher" &&
+                        nx3d::gungame::weaponForKills(9) == "knife",
                 "Gun Game weapon stages are out of order");
         for (int kill = 1; kill <= nx3d::gungame::kKillsToWin; ++kill)
         {
+            if (nx3d::gungame::weaponForKills(kill - 1) == "launcher")
+            {
+                gunGame.onPlayerDeath(*room, 10, 20);
+                require(gunGame.weaponForSlot(10, 1) == "launcher",
+                        "A shotgun multikill skipped the launcher stage");
+            }
             if (kill == nx3d::gungame::kKillsToWin)
             {
                 gunGame.onAcceptedShot(10, "launcher");
@@ -746,6 +762,46 @@ int main()
         gunGameDamage = victim.consumeDamageEvents();
         require(gunGameDamage.size() == 1 && gunGameDamage.front().damage == 200.0f,
                 "AK-47 headshot did not deal 200 damage");
+
+        auto fireGunGamePrimary = [&]
+        {
+            require(sendAsShooter(client::Packet::Room::Player3D::fire(
+                            shooter, Vector3f{0.0f, 0.0f, -1.0f}, 1)) ==
+                            server::CommandResult::success,
+                    "Gun Game primary weapon shot command failed");
+        };
+        for (const auto* nextStage : {"m60", "awp", "shotgun", "launcher"})
+        {
+            room->resetPlayerHealth(20);
+            const float targetHeight = std::string_view(nextStage) == "launcher" ? 215.0f : 192.0f;
+            fallingPlayer->getObject3D().setPosition(Vector3f{-592.0f, targetHeight, 700.0f});
+            for (int shot = 0; shot < 3 && room->getPlayerHealth(20) > 0.0f; ++shot)
+                fireGunGamePrimary();
+            require(room->getPlayerHealth(20) == 0.0f &&
+                            nx3d::economy::decode(latestServerEvent(shooter, "economy"),
+                                                  gunGameStage) && gunGameStage.primary == nextStage,
+                    "Gun Game did not advance to the next primary weapon");
+        }
+
+        room->resetPlayerHealth(20);
+        fallingPlayer->getObject3D().setPosition(Vector3f{-592.0f, 192.0f, 664.0f});
+        victim.consumeDamageEvents();
+        victim.consumeServerRoomEvents();
+        for (int shot = 0; shot < 7; ++shot)
+            fireGunGamePrimary();
+        const auto unlimitedLauncherEvents = victim.consumeServerRoomEvents();
+        require(std::count_if(unlimitedLauncherEvents.begin(), unlimitedLauncherEvents.end(),
+                              [](const auto& event) { return event.event == "launcher"; }) == 7,
+                "Gun Game launcher ran out of ammo");
+        Registry::update(1.0f);
+        gunGameDamage = victim.consumeDamageEvents();
+        require(room->getPlayerHealth(20) == 0.0f &&
+                        std::any_of(gunGameDamage.begin(), gunGameDamage.end(), [](const auto& hit)
+                                    { return hit.target_id == 20 && hit.damage > 100.0f; }),
+                "Gun Game launcher did not kill a full-health opponent with one blast");
+        require(nx3d::economy::decode(latestServerEvent(shooter, "economy"), gunGameStage) &&
+                        gunGameStage.weapon == "knife",
+                "Gun Game launcher kill did not advance to the knife");
         Registry::clear();
         server::RoomStorage::setClientCreationHandler({});
         server::RoomStorage::clear();

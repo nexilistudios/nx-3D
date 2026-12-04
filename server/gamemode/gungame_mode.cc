@@ -54,10 +54,8 @@ void GunGameMode::onPlayerDeath(nexilis::server::Room& room, uint64_t killer,
         std::lock_guard lock(m_progressMutex);
         if (m_finished)
             return;
-        // A launcher blast can kill more than one player. Once the shooter
-        // reaches the knife stage, a remaining blast must not win the game.
-        if (nx3d::gungame::weaponForKills(m_kills[killer]) == "knife" &&
-            m_lastShotWeapon[killer] != "knife")
+        // A shotgun or launcher multikill advances only its own stage.
+        if (m_lastShotWeapon[killer] != nx3d::gungame::weaponForKills(m_kills[killer]))
             return;
         kills = ++m_kills[killer];
         won = kills >= nx3d::gungame::kKillsToWin;

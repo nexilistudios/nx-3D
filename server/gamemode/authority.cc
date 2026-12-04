@@ -2,6 +2,7 @@
 
 #include <shared/brush_mesh.hh>
 #include <shared/economy.hh>
+#include <shared/gungame.hh>
 #include <shared/map_document.hh>
 #include <shared/player_hit.hh>
 #include <shared/player_rules.hh>
@@ -387,13 +388,14 @@ std::optional<WeaponRule> weaponRule(const std::string& type)
 }
 } // namespace
 
-Authority::Authority(bool shipment) : m_shipment(shipment)
+Authority::Authority(bool shipment, nx3d::GameMode gameMode)
+    : m_shipment(shipment), m_gameMode(gameMode)
 {
     (void)mapPhysics(m_shipment);
 }
 
 void Authority::spawn(nexilis::server::Room& room, uint64_t playerId,
-                      bool preserveEquipment, bool gunGame)
+                      bool preserveEquipment)
 {
     auto user = nexilis::server::ClientStorage::getClientById(playerId);
     if (!user)
@@ -410,7 +412,7 @@ void Authority::spawn(nexilis::server::Room& room, uint64_t playerId,
     std::string equipped;
     {
         std::lock_guard lock(m_mutex);
-        if (gunGame)
+        if (m_gameMode == nx3d::GameMode::gungame)
         {
             std::uniform_int_distribution<std::size_t> distribution(0, nx3d::economy::kGunGameSpawnCount - 2);
             std::size_t index = distribution(m_spawnRandom);
@@ -494,7 +496,9 @@ void Authority::update(nexilis::server::Room& room, float dt)
                 ++it;
         }
     }
-    const auto* launcherObject = nx3d::findNXObject("launcher");
+    const auto& launcherEffect = nx3d::findNXObject("launcher")->effect;
+    const float maxDamage = m_gameMode == nx3d::GameMode::gungame
+                                    ? nx3d::gungame::kLauncherMaxDamage : launcherEffect.maxDamage;
     for (const auto& grenade : exploded)
     {
         auto owner = nexilis::server::ClientStorage::getClientById(grenade.owner);
@@ -513,10 +517,9 @@ void Authority::update(nexilis::server::Room& room, float dt)
                 continue;
             const float distance = glm::distance(asGlm(victim->getObject3D().getPosition()),
                                                  glm::vec3(grenade.x, grenade.y, grenade.z));
-            if (distance >= launcherObject->effect.radius)
+            if (distance >= launcherEffect.radius)
                 continue;
-            const float damage = launcherObject->effect.maxDamage *
-                                 (1.0f - distance / launcherObject->effect.radius);
+            const float damage = maxDamage * (1.0f - distance / launcherEffect.radius);
             const bool killed = room.damagePlayer(id, damage);
             nexilis::nx_data damageData{
                     static_cast<uint8_t>(nexilis::CommandType::room),
@@ -688,7 +691,8 @@ std::optional<nexilis::server::Room::ShotHit> Authority::fire(
         (slot != 1 && slot != 2 && slot != 3) || (action != 0 && action != 1))
         return std::nullopt;
     const auto rule = weaponRule(weapon);
-    if (!rule)
+    const bool unlimitedAmmo = nx3d::gungame::hasUnlimitedAmmo(m_gameMode, weapon);
+    if (!rule || (action == 1 && unlimitedAmmo))
         return std::nullopt;
     const auto now = std::chrono::steady_clock::now();
     bool reloadStarted = false;
@@ -738,7 +742,7 @@ std::optional<nexilis::server::Room::ShotHit> Authority::fire(
                 return std::nullopt;
             gun.lastShot = now;
             state.activeWeapon = weapon;
-            if (rule->magazine > 0)
+            if (rule->magazine > 0 && !unlimitedAmmo)
                 --gun.magazine;
         }
     }

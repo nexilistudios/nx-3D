@@ -65,7 +65,7 @@ void GameModeRegistry::assignRoom(nexilis::server::Room& room, nx3d::GameMode ga
     const bool shipment = nx3d::isShipmentMap(nx3d::mapPathForRoom(room.getName()));
     auto mode = createGameMode(gameMode, shipment);
     auto* modePtr = mode.get();
-    auto authority = std::make_unique<Authority>(shipment);
+    auto authority = std::make_unique<Authority>(shipment, mode->type());
     auto* authorityPtr = authority.get();
     mode->setNewMatchHandler([authorityPtr](nexilis::server::Room& r)
                              { authorityPtr->resetBulletHoles(r); });
@@ -123,8 +123,7 @@ void GameModeRegistry::assignRoom(nexilis::server::Room& room, nx3d::GameMode ga
         return true; });
     room.setSpawnHandler([authorityPtr, modePtr](nexilis::server::Room& r, uint64_t id)
                          {
-        authorityPtr->spawn(r, id, modePtr->preserveEquipmentOnSpawn(id),
-                            modePtr->type() == nx3d::GameMode::gungame);
+        authorityPtr->spawn(r, id, modePtr->preserveEquipmentOnSpawn(id));
         authorityPtr->refill(id); });
     room.setMovementInputHandler([authorityPtr, roomId](uint64_t id,
                                                         const nexilis::Vector3f& input,

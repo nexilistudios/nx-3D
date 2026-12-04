@@ -1,6 +1,8 @@
 #ifndef NX3D_SHARED_GUNGAME_HH
 #define NX3D_SHARED_GUNGAME_HH
 
+#include <shared/gamemode.hh>
+
 #include <algorithm>
 #include <array>
 #include <charconv>
@@ -16,10 +18,17 @@
 namespace nx3d::gungame
 {
 // A kill advances to the next stage. The kill made with the final knife wins.
-inline constexpr std::array<std::string_view, 9> kWeapons{
-        "glock", "deagle", "mp5", "ak47", "m16", "m60", "awp", "launcher", "knife"};
+inline constexpr std::array<std::string_view, 10> kWeapons{
+        "glock", "deagle", "mp5", "ak47", "m16", "m60", "awp", "shotgun", "launcher", "knife"};
 inline constexpr int kKillsToWin = static_cast<int>(kWeapons.size());
 inline constexpr int kRestartSeconds = 15;
+inline constexpr float kLauncherMaxDamage = 160.0f;
+
+inline constexpr bool hasUnlimitedAmmo(GameMode mode, std::string_view weapon)
+{
+    return mode == GameMode::gungame && weapon == "launcher";
+}
+
 inline constexpr std::string_view weaponForKills(int kills)
 {
     return kWeapons[static_cast<std::size_t>(std::clamp(kills, 0, kKillsToWin - 1))];

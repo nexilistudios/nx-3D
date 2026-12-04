@@ -3,6 +3,7 @@
 #include <client/gamemode/weapon_profiles.hh>
 #include <shared/ammunition.hh>
 #include <shared/brush_map.hh>
+#include <shared/gungame.hh>
 
 #include <nexilis/client/packet.hh>
 
@@ -452,7 +453,8 @@ void DeathmatchMode::fireWeapon(ClientApp& app)
         return;
     }
     m_crosshairSpread = std::min(12.0f, m_crosshairSpread + 3.0f);
-    --m_ammo;
+    if (!nx3d::gungame::hasUnlimitedAmmo(type(), m_pickedUpItemType))
+        --m_ammo;
     refreshWeaponHud(app);
 
     // Recoil grows the longer a burst runs: each shot kicks harder than the
@@ -917,6 +919,11 @@ void DeathmatchMode::refreshWeaponHud(ClientApp& app)
     if (m_activeSlot == 7)
     {
         app.ui->weaponHudText.setString(std::to_string(utilityKey()) + " Defuse kit  |  Hold E near the bomb to defuse");
+        return;
+    }
+    if (nx3d::gungame::hasUnlimitedAmmo(type(), m_pickedUpItemType))
+    {
+        app.ui->weaponHudText.setString(std::to_string(m_activeSlot) + " " + m_weaponName + "  Unlimited ammo");
         return;
     }
     const std::string suffix = m_reloadRemaining > 0.0f ? "  RELOADING" :
