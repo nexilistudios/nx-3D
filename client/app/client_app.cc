@@ -1,4 +1,5 @@
 #include <client/app/client_app.hh>
+#include <client/app/cosmetic_physics.hh>
 #include <client/map/bullet_hole_model.hh>
 #include <client/app/network_motion.hh>
 #include <client/app/smoke_visibility.hh>
@@ -2287,7 +2288,7 @@ void ClientApp::animatePlayerDeath(uint64_t playerId)
         body->getMotionState()->setWorldTransform(transform);
         body->setDamping(0.35f, 0.45f);
         body->setGravity(btVector3(0.0f, -450.0f, 0.0f));
-        shared_world->addRigidBody(body);
+        addCosmeticRigidBody(*shared_world, *body);
         body->setLinearVelocity(btVector3(-std::sin(motion.facing) * 105.0f, 55.0f,
                                           -std::cos(motion.facing) * 105.0f));
         body->setAngularVelocity(btVector3(3.2f, 0.8f, 1.0f));
@@ -2417,6 +2418,8 @@ void ClientApp::syncRemotePlayerTransforms(float deltaTime)
                     blt::ObjectData(shared_world, 0.0f,
                                     glm::vec3(player.x, player.y, player.z),
                                     default_size));
+            if (auto* body = visual.ragdoll->getRigidBody())
+                addCosmeticRigidBody(*shared_world, *body);
             for (std::size_t i = 0; i < visual.parts.size(); ++i)
             {
                 visual.parts[i] = std::make_shared<vk::OBJModel>(
@@ -2725,6 +2728,7 @@ void ClientApp::syncRemoteGameItems()
                 obj->setCollisionSize(profile.half_extents);
                 if (btRigidBody* body = obj->getRigidBody())
                 {
+                    addCosmeticRigidBody(*shared_world, *body);
                     body->setDamping(0.35f, 0.8f);
                     body->setSleepingThresholds(0.1f, 0.1f);
                 }
