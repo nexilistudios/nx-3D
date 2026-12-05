@@ -10,6 +10,11 @@
 #include <unordered_map>
 #include <unordered_set>
 
+namespace nx3d::server::bot
+{
+class BotController;
+}
+
 namespace nx3d::server::gamemode
 {
 class Authority;
@@ -32,10 +37,15 @@ public:
     /// Remove all gamemodes.
     static void clear();
 
+    /// Number of bots that join each room while people are in it.
+    static void setBotsPerRoom(std::size_t count);
+
 private:
     static std::unordered_map<uint64_t, std::unique_ptr<GameMode>> m_modes;
     static std::unordered_map<uint64_t, std::unique_ptr<Authority>> m_authorities;
     static std::unordered_map<uint64_t, std::unordered_set<uint64_t>> m_fallenPlayers;
+    static std::unordered_map<uint64_t, std::unique_ptr<bot::BotController>> m_bots;
+    static std::size_t m_botsPerRoom;
 };
 
 } // namespace nx3d::server::gamemode

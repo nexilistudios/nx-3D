@@ -35,6 +35,8 @@
 #include <unordered_set>
 #include <vector>
 
+namespace nx3d::server { class Host; }
+
 namespace nx3d::client
 {
 class BrushModel;
@@ -99,7 +101,8 @@ public:
               bool connectOnStart, bool previewMap = false,
               bool editMap = false, const std::string& mapPath = "",
               nexilis::server::AuthenticationMode authenticationMode = nexilis::server::AuthenticationMode::password_protected,
-              const std::string& serverPublicKeyPin = "");
+              const std::string& serverPublicKeyPin = "", bool singlePlayer = false,
+              std::size_t singlePlayerBots = 5);
     ~ClientApp();
 
     ClientApp(const ClientApp&) = delete;
@@ -175,6 +178,14 @@ public:
     std::string serverAddress;
     nexilis::server::AuthenticationMode authenticationMode;
     std::string serverPublicKeyPin;
+    /// Shared join credential for password-protected servers.
+    std::string joinPassword = "password";
+    /// In-process game server while playing single player.
+    std::unique_ptr<nx3d::server::Host> localServer;
+    /// Bots that join each room of the single player server.
+    std::size_t singlePlayerBots;
+    /// Seconds left to retry connecting while the local server starts listening.
+    float localServerConnectRetry = 0.0f;
     nexilis::ProtocolManager protocol_manager;
     nexilis::client::ClientAPI client_api;
     nexilis::TCPClient tcp_client;
@@ -346,6 +357,8 @@ public:
 
     // --- Helpers ----------------------------------------------------------------
     void connect(const std::string& address);
+    /// Start an in-process server on free ports and connect to it.
+    void startSinglePlayer();
     void enterGame(const std::string& team);
     void animatePlayerHit(uint64_t playerId);
     void animatePlayerDeath(uint64_t playerId);

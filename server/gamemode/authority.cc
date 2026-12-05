@@ -934,6 +934,27 @@ void Authority::fire(
         room.onPlayerDied(shooterId, targetId);
 }
 
+bool Authority::lineOfSight(const glm::vec3& from, const glm::vec3& to)
+{
+    return !mapPhysics(m_shipment).rayHit(from, to);
+}
+
+int Authority::magazine(uint64_t playerId, uint8_t slot, const std::string& weapon)
+{
+    std::lock_guard lock(m_mutex);
+    const auto it = m_players.find(playerId);
+    if (it == m_players.end())
+        return -1;
+    const auto& gun = slot == 1 ? it->second.primary : slot == 2 ? it->second.secondary
+                                                                 : it->second.knife;
+    if (gun.type != weapon)
+        return -1;
+    // A finished reload is applied on the next shot; report it as loaded.
+    if (gun.reloadEnd != std::chrono::steady_clock::time_point{})
+        return -1;
+    return gun.magazine;
+}
+
 void Authority::sendBulletHoles(nexilis::server::Room& room, uint64_t playerId)
 {
     auto user = nexilis::server::ClientStorage::getClientById(playerId);

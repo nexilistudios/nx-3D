@@ -14,12 +14,23 @@ add_executable(deathmatch_test deathmatch_test.cc
     ../server/gamemode/deathmatch_mode.cc
     ../server/gamemode/gungame_mode.cc
     ../server/gamemode/bomb_mode.cc
-    ../server/gamemode/game_mode_registry.cc)
+    ../server/gamemode/game_mode_registry.cc
+    ../server/bot/bot_controller.cc)
 target_include_directories(deathmatch_test PRIVATE ..)
 target_compile_definitions(deathmatch_test PRIVATE PROJECT_ROOT="${CMAKE_SOURCE_DIR}")
 target_include_directories(deathmatch_test PRIVATE ${BULLET_INCLUDE_DIRS})
 target_link_libraries(deathmatch_test PRIVATE Nexilis::nexilis Boost::json ${BULLET_LIBRARIES} glm::glm)
 add_test(NAME deathmatch COMMAND deathmatch_test)
+
+file(GLOB NX3D_TEST_SERVER_SOURCES CONFIGURE_DEPENDS
+    ../server/host.cc ../server/bot/*.cc ../server/gun/*.cc ../server/gamemode/*.cc)
+add_executable(local_host_test local_host_test.cc ${NX3D_TEST_SERVER_SOURCES})
+target_include_directories(local_host_test PRIVATE ..)
+target_compile_definitions(local_host_test PRIVATE PROJECT_ROOT="${CMAKE_SOURCE_DIR}")
+target_include_directories(local_host_test PRIVATE ${BULLET_INCLUDE_DIRS})
+target_link_libraries(local_host_test PRIVATE Nexilis::nexilis Boost::json ${BULLET_LIBRARIES} glm::glm)
+add_test(NAME local_host COMMAND local_host_test)
+set_tests_properties(local_host PROPERTIES TIMEOUT 60)
 
 add_executable(bullet_hole_test bullet_hole_test.cc)
 target_include_directories(bullet_hole_test PRIVATE ..)
@@ -40,7 +51,8 @@ add_executable(bomb_mode_test bomb_mode_test.cc
     ../server/gamemode/bomb_mode.cc
     ../server/gamemode/deathmatch_mode.cc
     ../server/gamemode/gungame_mode.cc
-    ../server/gamemode/game_mode_registry.cc)
+    ../server/gamemode/game_mode_registry.cc
+    ../server/bot/bot_controller.cc)
 target_include_directories(bomb_mode_test PRIVATE ..)
 target_compile_definitions(bomb_mode_test PRIVATE PROJECT_ROOT="${CMAKE_SOURCE_DIR}")
 target_include_directories(bomb_mode_test PRIVATE ${BULLET_INCLUDE_DIRS})

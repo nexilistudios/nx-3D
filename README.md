@@ -71,6 +71,16 @@ Clients connecting to that server need its initial TCP and gameplay UDP ports. T
 
 Each port option is optional. An omitted option keeps its default value, so the existing commands continue to work unchanged. Ports must be numbers from 1 through 65535. The single-dash forms (`-tcp-port`, `-tcp-session-port`, and `-udp-port`) are also accepted for consistency with the existing client arguments.
 
+### Single player
+
+To test features without a separate server, press F2 on the client's connect screen, or start it with `--single-player`:
+
+```sh
+./build/client/nx_3D_client --single-player
+```
+
+The client then runs the game server in-process and connects to it. You get the same lobby, default rooms, and room creation as on a dedicated server. Bots fill each room you join: five by default, or set the number with `--bots <0-15>` (limited by the room's player cap). In team modes they join once you pick a side and balance the teams around you. They roam the map, buy a weapon when they can afford one, and fight enemies they can see. They leave when the room is empty. The local server listens on random free ports on all interfaces and uses a random join password, so other players on the network cannot join. It stops when the client quits.
+
 ### Connection modes and TLS identity
 
 The command line defaults to `--auth-mode password_protected` on both programs, which selects `AuthenticationMode::password_protected` in C++. The server accepts the shared join password `password` without requiring a certificate or pin. Because the connection is plaintext, network observers can read the password and session credentials.

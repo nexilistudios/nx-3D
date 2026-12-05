@@ -1,5 +1,6 @@
 #include <server/gamemode/game_mode_registry.hh>
 
+#include <server/bot/bot_controller.hh>
 #include <server/combat_damage.hh>
 #include <server/gamemode/authority.hh>
 #include <server/gamemode/bomb_mode.hh>
@@ -32,6 +33,8 @@ namespace nx3d::server::gamemode
 std::unordered_map<uint64_t, std::unique_ptr<GameMode>> GameModeRegistry::m_modes;
 std::unordered_map<uint64_t, std::unique_ptr<Authority>> GameModeRegistry::m_authorities;
 std::unordered_map<uint64_t, std::unordered_set<uint64_t>> GameModeRegistry::m_fallenPlayers;
+std::unordered_map<uint64_t, std::unique_ptr<bot::BotController>> GameModeRegistry::m_bots;
+std::size_t GameModeRegistry::m_botsPerRoom = 0;
 
 namespace
 {
@@ -225,6 +228,7 @@ void GameModeRegistry::assignRoom(nexilis::server::Room& room, nx3d::GameMode ga
         return gameMode != nx3d::GameMode::gungame && modePtr->canSelectTeam(playerId);
     });
 
+    m_bots[roomId] = std::make_unique<bot::BotController>(*modePtr, *authorityPtr, shipment);
     m_modes[roomId] = std::move(mode);
     m_authorities[roomId] = std::move(authority);
 }
@@ -235,6 +239,7 @@ void GameModeRegistry::update(float dt)
     {
         if (auto room = nexilis::server::RoomStorage::getRoomById(roomId))
         {
+            m_bots[roomId]->update(*room, dt, m_botsPerRoom);
             m_authorities[roomId]->update(*room, dt);
             auto& fallen = m_fallenPlayers[roomId];
             for (auto playerId : room->getClients())
@@ -263,9 +268,15 @@ void GameModeRegistry::update(float dt)
 
 void GameModeRegistry::clear()
 {
+    m_bots.clear();
     m_modes.clear();
     m_authorities.clear();
     m_fallenPlayers.clear();
+}
+
+void GameModeRegistry::setBotsPerRoom(std::size_t count)
+{
+    m_botsPerRoom = count;
 }
 
 } // namespace nx3d::server::gamemode
