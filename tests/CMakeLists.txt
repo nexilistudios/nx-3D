@@ -21,6 +21,17 @@ target_include_directories(deathmatch_test PRIVATE ${BULLET_INCLUDE_DIRS})
 target_link_libraries(deathmatch_test PRIVATE Nexilis::nexilis Boost::json ${BULLET_LIBRARIES} glm::glm)
 add_test(NAME deathmatch COMMAND deathmatch_test)
 
+add_executable(player_roster_test player_roster_test.cc
+    ../server/gamemode/authority.cc
+    ../server/gamemode/deathmatch_mode.cc
+    ../server/gamemode/gungame_mode.cc
+    ../server/gamemode/bomb_mode.cc
+    ../server/gamemode/game_mode_registry.cc)
+target_include_directories(player_roster_test PRIVATE .. ${BULLET_INCLUDE_DIRS})
+target_compile_definitions(player_roster_test PRIVATE PROJECT_ROOT="${CMAKE_SOURCE_DIR}")
+target_link_libraries(player_roster_test PRIVATE Nexilis::nexilis Boost::json ${BULLET_LIBRARIES} glm::glm)
+add_test(NAME player_roster COMMAND player_roster_test)
+
 add_executable(bullet_hole_test bullet_hole_test.cc)
 target_include_directories(bullet_hole_test PRIVATE ..)
 target_link_libraries(bullet_hole_test PRIVATE glm::glm)

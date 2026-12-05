@@ -1225,9 +1225,8 @@ void ClientApp::updateTeamSelectRoster()
 {
     for (auto& event : client_api.consumeLeaderboardEvents())
         for (auto& entry : event.entries)
-            if (entry.id != 0)
-                teamSelectPlayers[entry.id] =
-                        {entry.id, entry.username, entry.team, entry.kills, entry.deaths};
+            ui::mergeLeaderboardEntry(teamSelectPlayers,
+                    {entry.id, entry.username, entry.team, entry.kills, entry.deaths});
 
     std::vector<ui::LeaderboardEntry> players;
     for (const auto& room : client_api.getActiveRooms())

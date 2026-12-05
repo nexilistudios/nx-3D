@@ -343,10 +343,8 @@ void DeathmatchMode::update(ClientApp& app, float delta_time)
     {
         for (auto& entry : evt.entries)
         {
-            if (entry.id == 0)
-                continue;
-            m_leaderboard[entry.id] =
-                    {entry.id, entry.username, entry.team, entry.kills, entry.deaths};
+            ui::mergeLeaderboardEntry(m_leaderboard,
+                    {entry.id, entry.username, entry.team, entry.kills, entry.deaths});
         }
 
         // If the Tab board is currently open, refresh it from the local table

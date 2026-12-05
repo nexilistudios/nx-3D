@@ -2,6 +2,7 @@
 #define NX3D_CLIENT_UI_UI_HH
 
 #include <client/ui/kill_feed.hh>
+#include <client/ui/leaderboard_entry.hh>
 #include <spear/spear_vulkan.hh>
 #include <shared/economy.hh>
 #include <shared/gungame.hh>
@@ -15,16 +16,6 @@
 
 namespace nx3d::client::ui
 {
-
-/// One row of the in-game leaderboard.
-struct LeaderboardEntry
-{
-    uint64_t id = 0;
-    std::string username;
-    std::string team;
-    uint64_t kills = 0;
-    uint64_t deaths = 0;
-};
 
 struct PlayerNameplate
 {
