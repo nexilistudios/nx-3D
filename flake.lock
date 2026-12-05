@@ -43,17 +43,17 @@
     "spear": {
       "flake": false,
       "locked": {
-        "lastModified": 1796411182,
-        "narHash": "sha256-DSSnjAIMcDruXkWyOm/WXNWcIOtXqAdXTvZ85gIhLnQ=",
-        "owner": "NeuronActivation",
+        "lastModified": 1796505536,
+        "narHash": "sha256-Kk52o4KZuJnQ67CHXYAhekWxibZK3aVuZ4o2tf8MDJc=",
+        "owner": "anteroul",
         "repo": "spear",
-        "rev": "2ca1a5dc7f949617b605092e1e82cd5db53fcb37",
+        "rev": "e5efda956a396b22e06588d63356b77ab2fb7db3",
         "type": "github"
       },
       "original": {
-        "owner": "NeuronActivation",
+        "owner": "anteroul",
         "repo": "spear",
-        "rev": "2ca1a5dc7f949617b605092e1e82cd5db53fcb37",
+        "rev": "e5efda956a396b22e06588d63356b77ab2fb7db3",
         "type": "github"
       }
     }
