@@ -21,8 +21,11 @@ nx3d::GameMode DeathmatchMode::type() const
 
 void DeathmatchMode::onTeamSelected(nexilis::server::Room& room, uint64_t playerId)
 {
+    const bool starting = !room.getPlayerTeam(playerId).empty() && m_matchStart.startFirst(room);
     room.spawnPlayer(playerId);
     m_economy.joined(room, playerId);
+    if (starting)
+        m_matchStart.publish(room);
 }
 
 bool DeathmatchMode::onAction(nexilis::server::Room& room, uint64_t playerId, uint8_t action)
@@ -75,6 +78,7 @@ void DeathmatchMode::onPlayerDeath(nexilis::server::Room& room, uint64_t killerI
 
 void DeathmatchMode::update(nexilis::server::Room& room, float dt)
 {
+    m_matchStart.advance(room, dt);
     m_economy.updateGrenades(room, dt);
     std::vector<uint64_t> ready;
     const auto clients = room.getClients();

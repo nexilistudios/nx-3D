@@ -23,6 +23,7 @@
 
 #include <atomic>
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <deque>
 #include <memory>
@@ -184,6 +185,8 @@ public:
     std::optional<glm::vec3> lastLocalServerPosition;
     std::optional<glm::vec3> spawnSyncBaseline;
     bool pendingSpawnSync = false;
+    std::optional<std::chrono::steady_clock::time_point> matchStartDeadline;
+    bool isMatchStarting() const { return matchStartDeadline.has_value(); }
     std::mutex mtx;
     std::vector<nexilis::RoomInfo> rooms;
     std::vector<std::pair<std::size_t, std::size_t>> roomPlayerCounts;
@@ -370,6 +373,8 @@ public:
     void cleanQuit();
 
 private:
+    bool canMovePlayer() const;
+    void updateMatchStartDisplay();
     std::unique_ptr<gamemode::GameMode> makeGameMode(nx3d::GameMode gameMode);
     void setupScenes();
     void syncRemotePlayerTransforms(float deltaTime);

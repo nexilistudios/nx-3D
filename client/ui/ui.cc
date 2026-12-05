@@ -72,6 +72,10 @@ Ui::Ui(VkDevice device,
                       descriptorPool, descriptorSetLayout, fontPath, 20),
       roundText(device, physDevice, commandPool, graphicsQueue,
                 descriptorPool, descriptorSetLayout, fontPath, 22),
+      matchStartLabel(device, physDevice, commandPool, graphicsQueue,
+                      descriptorPool, descriptorSetLayout, fontPath, 20),
+      matchStartNumber(device, physDevice, commandPool, graphicsQueue,
+                       descriptorPool, descriptorSetLayout, fontPath, 82),
       matchStatusText(device, physDevice, commandPool, graphicsQueue,
                       descriptorPool, descriptorSetLayout, fontPath, 17),
       bombText(device, physDevice, commandPool, graphicsQueue,
@@ -150,6 +154,7 @@ Ui::Ui(VkDevice device,
     buildLeaderboard();
     buildChat();
     buildBuyMenu();
+    buildMatchStartOverlay();
     // --- Lobby / connecting ----------------------------------------------
     titleText.setString("nx-3D Lobby");
     titleText.setColor(SDL_Color{0, 200, 255, 255});
@@ -225,6 +230,7 @@ Ui::Ui(VkDevice device,
     roundText.setString("");
     roundText.setPosition(glm::vec2(-0.32f, 0.88f));
     roundText.setColor(SDL_Color{255, 255, 255, 255});
+    matchStartNumber.setScale(0.003f);
     matchStatusText.setString("");
     matchStatusText.setPosition(glm::vec2(-0.52f, 0.78f));
     matchStatusText.setColor(SDL_Color{255, 220, 140, 255});
@@ -734,6 +740,8 @@ void Ui::showGameHudTexts()
     registerText(wastedText);
     registerText(teamDisplayText);
     registerText(roundText);
+    registerText(matchStartLabel);
+    registerText(matchStartNumber);
     registerText(matchStatusText);
     registerText(bombText);
     registerText(moneyText);
@@ -776,6 +784,47 @@ void Ui::showGameHudTexts()
     registerText(chatInputText);
     for (auto& row : chatMessageRows)
         registerText(*row);
+}
+
+void Ui::setMatchStartCountdown(int seconds)
+{
+    const auto number = seconds >= 0 ? std::to_string(seconds) : std::string{};
+    if (matchStartNumber.getString() == number)
+        return;
+    if (matchStartLabel.getString().empty() != number.empty())
+    {
+        matchStartLabel.setString(number.empty() ? "" : "MATCH STARTS IN");
+        matchStartLabel.setPosition({-0.5f * matchStartLabel.getSize().x, 0.35f});
+    }
+    matchStartNumber.setString(number);
+    matchStartNumber.setPosition({-0.5f * matchStartNumber.getSize().x, 0.08f});
+}
+
+void Ui::buildMatchStartOverlay()
+{
+    constexpr int size = 64;
+    std::array<unsigned char, size * size * 4> pixels{};
+    for (int y = 0; y < size; ++y)
+        for (int x = 0; x < size; ++x)
+        {
+            const float dx = (2.0f * x + 1.0f) / size - 1.0f;
+            const float dy = (2.0f * y + 1.0f) / size - 1.0f;
+            const float fade = 1.0f - glm::smoothstep(0.35f, 1.0f, std::hypot(dx, dy));
+            pixels[(y * size + x) * 4 + 3] = static_cast<unsigned char>(170.0f * fade);
+        }
+    auto texture = std::make_shared<spear::rendering::vulkan::STBTexture>(
+            m_device, m_physDevice, m_commandPool, m_graphicsQueue);
+    texture->loadFromRGBA(pixels.data(), size, size);
+    m_matchStartBackdrop = std::make_shared<spear::ui::vulkan::Quad2D>(
+            m_device, m_physDevice, m_descriptorPool, m_descriptorSetLayout, texture);
+    m_matchStartBackdrop->setSize({0.7f, 0.61f});
+    m_matchStartBackdrop->setPosition({-0.35f, -0.07f});
+}
+
+void Ui::renderMatchStartOverlay(spear::ui::RenderContext ctx)
+{
+    if (!matchStartNumber.getString().empty())
+        m_matchStartBackdrop->render(ctx);
 }
 
 void Ui::buildBuyMenu()

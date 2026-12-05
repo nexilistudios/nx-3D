@@ -2,6 +2,7 @@
 #include <client/map/bullet_hole_model.hh>
 #include <client/app/network_motion.hh>
 #include <client/app/smoke_visibility.hh>
+#include <shared/match_start.hh>
 #include <shared/ammunition.hh>
 
 #include <client/chat/chat_text.hh>
@@ -292,13 +293,13 @@ ClientApp::ClientApp(const std::string& initialServerAddress, const std::string&
 
     eventHandler.registerCallback(SDL_EVENT_MOUSE_MOTION, [this](const SDL_Event& event)
                                   {
-                                      if (currentState == State::Game && game_mode && game_mode->canMove())
+                                      if (currentState == State::Game && canMovePlayer())
                                           camera.rotate(event.motion.xrel, event.motion.yrel); });
 
     eventHandler.registerCallback(SDL_EVENT_MOUSE_BUTTON_DOWN,
                                   [this](const SDL_Event& event)
                                   {
-                                      if (currentState == State::Game && game_mode)
+                                      if (currentState == State::Game && game_mode && !isMatchStarting())
                                           game_mode->handleMouseButtonDown(*this, event);
                                   });
 
@@ -312,7 +313,8 @@ ClientApp::ClientApp(const std::string& initialServerAddress, const std::string&
     eventHandler.registerCallback(SDL_EVENT_KEY_DOWN,
                                   [this](const SDL_Event& event)
                                   {
-                                      if (currentState == State::Game && game_mode)
+                                      if (currentState == State::Game && game_mode &&
+                                          (!isMatchStarting() || event.key.key == SDLK_TAB))
                                           game_mode->handleKeyDown(*this, event);
                                   });
 
@@ -608,6 +610,7 @@ std::unique_ptr<gamemode::GameMode> ClientApp::makeGameMode(nx3d::GameMode gameM
 
 void ClientApp::enterGame(const std::string& team)
 {
+    matchStartDeadline.reset();
     input_send_elapsed = 1.0f;
     lastLocalServerPosition.reset();
     const auto beforeSpawn = client_api.getClientPosition3D(client_api.getClientId());
@@ -633,6 +636,27 @@ void ClientApp::enterGame(const std::string& team)
     if (!game_mode)
         game_mode = makeGameMode(selectedRoomGameMode);
     game_mode->onEnter(*this, team);
+}
+
+bool ClientApp::canMovePlayer() const
+{
+    return game_mode && game_mode->canMove() && !pendingSpawnSync && !isMatchStarting();
+}
+
+void ClientApp::updateMatchStartDisplay()
+{
+    const bool showCountdown = isMatchStarting() &&
+                               scene_manager.getCurrentScene()->getId() == game_scene_id;
+    float remaining = 0.0f;
+    if (showCountdown)
+    {
+        const auto timeLeft = *matchStartDeadline - std::chrono::steady_clock::now();
+        remaining = std::clamp(std::chrono::duration<float>(timeLeft).count(),
+                               0.0f, nx3d::match_start::kSeconds);
+    }
+    renderer.setSaturation(1.0f - remaining / nx3d::match_start::kSeconds);
+    ui->setMatchStartCountdown(showCountdown && currentState == State::Game
+                                       ? static_cast<int>(std::ceil(remaining)) : -1);
 }
 
 void ClientApp::changeVolume(float delta)
@@ -999,7 +1023,7 @@ void ClientApp::saveSettings() const
 
 void ClientApp::openBuyMenu()
 {
-    if (currentState != State::Game || !game_mode || !game_mode->canBuy())
+    if (currentState != State::Game || !game_mode || !game_mode->canBuy() || isMatchStarting())
         return;
     const std::string ownTeam = ui->teamDisplayText.getString();
     const auto pos = camera.getPosition();
@@ -1084,6 +1108,7 @@ void ClientApp::updateChatMessages()
     {
         clearBulletHoles();
         ui->killFeed().clear();
+        matchStartDeadline.reset();
         chatRoomId = room_id;
         chatMessagesConsumed = 0;
         chatMessages.clear();
@@ -1105,6 +1130,21 @@ void ClientApp::updateChatMessages()
             int seconds = 0;
             if (game_mode && nx3d::gungame::decodeCountdown(payload, seconds))
                 game_mode->onGunGameCountdown(*this, seconds);
+        }
+        else if (event.event == nx3d::match_start::kEvent)
+        {
+            int milliseconds = 0;
+            if (!nx3d::match_start::decode(payload, milliseconds))
+                continue;
+            if (milliseconds == 0)
+                matchStartDeadline.reset();
+            else
+            {
+                matchStartDeadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(milliseconds);
+                eventHandler.clearMovementKeys();
+                if (currentState == State::Buy)
+                    closeBuyMenu();
+            }
         }
         else if (event.event == "grenade")
         {
@@ -1406,6 +1446,11 @@ void ClientApp::run()
 
         if (currentState == State::TeamSelect)
             updateTeamSelectRoster();
+
+        if (ready && client_api.clientInRoom() &&
+            (currentState == State::Game || currentState == State::Buy ||
+             currentState == State::Paused || currentState == State::Settings))
+            updateChatMessages();
 
         // --- Event handling ---
         if (currentState == State::MapPreview && mapEditor)
@@ -1915,8 +1960,7 @@ void ClientApp::run()
         }
         else
         {
-            const bool canMove = currentState != State::Game ||
-                                 (game_mode && game_mode->canMove() && !pendingSpawnSync);
+            const bool canMove = currentState != State::Game || canMovePlayer();
             eventHandler.handleEvents(input, movement_controller, delta_time, canMove);
         }
 
@@ -1959,8 +2003,7 @@ void ClientApp::run()
                 const glm::vec3 forward = glm::normalize(glm::vec3(front.x, 0.0f, front.z));
                 const glm::vec3 right = glm::normalize(glm::vec3(camera.getRight().x, 0.0f,
                                                                   camera.getRight().z));
-                const bool canMove = currentState == State::Game && game_mode &&
-                                     game_mode->canMove() && !pendingSpawnSync;
+                const bool canMove = currentState == State::Game && canMovePlayer();
                 if (canMove)
                 {
                     if (eventHandler.movementKeyDown(SDLK_W)) direction += forward;
@@ -2014,7 +2057,7 @@ void ClientApp::run()
                             glm::distance(*lastLocalServerPosition, authoritative) > 0.001f;
                     const bool teleported = lastLocalServerPosition &&
                             glm::distance(*lastLocalServerPosition, authoritative) >= 120.0f;
-                    const bool resting = (game_mode && !game_mode->canMove()) ||
+                    const bool resting = isMatchStarting() || (game_mode && !game_mode->canMove()) ||
                             (!eventHandler.movementKeyDown(SDLK_W) &&
                              !eventHandler.movementKeyDown(SDLK_A) &&
                              !eventHandler.movementKeyDown(SDLK_S) &&
@@ -2045,6 +2088,7 @@ void ClientApp::run()
             renderer.setBackgroundColor(0.1f, 0.1f, 0.2f, 1.0f);
 
         // --- Render ---
+        updateMatchStartDisplay();
         renderer.render();
 
         // --- Physics ---
@@ -2088,7 +2132,6 @@ void ClientApp::run()
                 syncRemotePlayerTransforms(delta_time);
                 syncRemoteObjects();
                 syncRemoteGameItems();
-                updateChatMessages();
             }
 
             // Chat window refresh: blinking cursor on the input line while
@@ -2105,11 +2148,6 @@ void ClientApp::run()
                 }
             }
             updateChatWindow(delta_time);
-        }
-        else if ((currentState == State::Paused || currentState == State::Settings) &&
-                 ready && client_api.clientInRoom())
-        {
-            updateChatMessages();
         }
 
         window.update();

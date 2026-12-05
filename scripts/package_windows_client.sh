@@ -5,13 +5,12 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 build_dir="${1:?Usage: package_windows_client.sh BUILD_DIR}"
 version="$(<"$repo_root/VERSION.txt")"
 package_dir="$(mktemp -d "${RUNNER_TEMP:-/tmp}/nx3d-client-win.XXXXXX")"
-mkdir -p "$package_dir/assets" "$package_dir/spear/assets" "$package_dir/spear/shaders" "$repo_root/dist"
+mkdir -p "$package_dir/assets" "$repo_root/dist"
 
 cp "$build_dir/client/nx_3D_client.exe" "$package_dir/"
 cp "$build_dir/nexilis/libnexilis.dll" "$package_dir/"
 cp -a "$repo_root/assets/." "$package_dir/assets/"
-cp -a "$repo_root/spear/engine/assets/." "$package_dir/spear/assets/"
-cp -a "$repo_root/spear/engine/shaders/." "$package_dir/spear/shaders/"
+cmake --install "$build_dir" --prefix "$package_dir" --component spear_data
 
 # Follow imports through every bundled DLL. Windows system DLLs are provided
 # by the OS; MSYS2 DLLs are copied from the active UCRT64 environment.

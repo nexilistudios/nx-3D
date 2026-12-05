@@ -90,6 +90,8 @@ void GunGameMode::onPlayerDeath(nexilis::server::Room& room, uint64_t killer,
 
 void GunGameMode::update(nexilis::server::Room& room, float dt)
 {
+    DeathmatchMode::update(room, dt);
+
     // Character models are cosmetic in this free-for-all mode. The server
     // chooses one for every new member instead of accepting a client choice.
     std::uniform_int_distribution<int> character(0, 1);
@@ -104,8 +106,6 @@ void GunGameMode::update(nexilis::server::Room& room, float dt)
                         room.getId(), *user,
                         nexilis::server::Command::playerStatsEntries(room, room.getClients()), 0));
         }
-
-    DeathmatchMode::update(room, dt);
 
     int countdown = -1;
     bool restart = false;
@@ -126,11 +126,14 @@ void GunGameMode::update(nexilis::server::Room& room, float dt)
             restart = true;
         }
     }
-    if (countdown >= 0)
-        broadcastCountdown(room, countdown);
     if (!restart)
+    {
+        if (countdown >= 0)
+            broadcastCountdown(room, countdown);
         return;
+    }
 
+    m_matchStart.start();
     newMatchStarted(room);
     const auto players = room.getClients();
     {
@@ -169,6 +172,8 @@ void GunGameMode::update(nexilis::server::Room& room, float dt)
         m_finished = false;
         m_restarting = false;
     }
+    m_matchStart.publish(room);
+    broadcastCountdown(room, 0);
 }
 
 void GunGameMode::afterRespawn(nexilis::server::Room& room, uint64_t id)

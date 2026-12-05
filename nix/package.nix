@@ -134,9 +134,9 @@ stdenv.mkDerivation (finalAttrs: {
     if isClient then
       ''
         install -Dm755 -t "$out/bin" client/nx_3D_client
-        mkdir -p "$data/spear"
+        mkdir -p "$data"
         cp -r ../assets "$data/assets"
-        cp -r ../spear/engine/assets ../spear/engine/shaders "$data/spear/"
+        cmake --install . --prefix "$data" --component spear_data
 
         # A host-wide LD_LIBRARY_PATH (some NixOS audio setups export one)
         # beats the RUNPATH and can load libraries built for a newer glibc.
