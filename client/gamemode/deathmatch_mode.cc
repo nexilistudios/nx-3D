@@ -684,6 +684,7 @@ void DeathmatchMode::equipGun(ClientApp& app,
             fpScale, fpCenter, hasWeaponProfile(m_pickedUpItemType));
     m_firstPersonGun->setViewOffset(fpOffset);
     m_firstPersonGun->setViewRotation(fpRotation);
+    m_firstPersonGun->setAction(gun::weaponAction(m_pickedUpItemType));
     app.scene_manager.getCurrentScene()->addObject(m_firstPersonGun);
 
     installOverlay(app);

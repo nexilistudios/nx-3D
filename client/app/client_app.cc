@@ -2264,6 +2264,11 @@ void ClientApp::retireRemotePlayerParts(RemotePlayerVisual& visual)
         scene_manager.getCurrentScene()->removeObject(visual.magazine->getId());
         pendingDestroy[(frameCount - 1) % 3].push_back(std::move(visual.magazine));
     }
+    if (visual.bolt)
+    {
+        scene_manager.getCurrentScene()->removeObject(visual.bolt->getId());
+        pendingDestroy[(frameCount - 1) % 3].push_back(std::move(visual.bolt));
+    }
     if (visual.weapon)
     {
         scene_manager.getCurrentScene()->removeObject(visual.weapon->getId());
@@ -2323,6 +2328,11 @@ void ClientApp::setRemotePlayerWeapon(RemotePlayerVisual& visual,
         scene_manager.getCurrentScene()->removeObject(visual.magazine->getId());
         pendingDestroy[(frameCount - 1) % 3].push_back(std::move(visual.magazine));
     }
+    if (visual.bolt)
+    {
+        scene_manager.getCurrentScene()->removeObject(visual.bolt->getId());
+        pendingDestroy[(frameCount - 1) % 3].push_back(std::move(visual.bolt));
+    }
     visual.weaponType = weapon;
     const auto& profile = gamemode::getWeaponProfile(weapon);
     const std::string modelBase = nx3d::projectAssetPath("weapons/" + weapon);
@@ -2339,6 +2349,13 @@ void ClientApp::setRemotePlayerWeapon(RemotePlayerVisual& visual,
             descriptorPool, descriptorSetLayout,
             blt::ObjectData({}, 0.0f, position, default_size));
     scene_manager.getCurrentScene()->addObject(visual.magazine);
+    visual.bolt = std::make_shared<vk::OBJModel>(
+            renderer.getDevice(), renderer.getPhysicalDevice(),
+            renderer.getCommandPool(), renderer.getGraphicsQueue(),
+            modelBase + "_bolt.obj", profile.mtl_path,
+            descriptorPool, descriptorSetLayout,
+            blt::ObjectData({}, 0.0f, position, default_size));
+    scene_manager.getCurrentScene()->addObject(visual.bolt);
 }
 
 void ClientApp::animatePlayerDeath(uint64_t playerId)
@@ -2413,6 +2430,8 @@ void ClientApp::syncRemotePlayerTransforms(float deltaTime)
             motion.action = event.state;
             motion.actionDuration = std::max(0.01f, event.duration);
             motion.actionRemaining = motion.actionDuration;
+            if (event.state == "shooting")
+                motion.shotElapsed = 0.0f;
         }
         else if (event.state == "equipped")
         {
@@ -2581,6 +2600,7 @@ void ClientApp::syncRemotePlayerTransforms(float deltaTime)
             motion.stride += motion.speed * dt * 7.0f;
             motion.hitTime = std::max(0.0f, motion.hitTime - dt);
             motion.actionRemaining = std::max(0.0f, motion.actionRemaining - dt);
+            motion.shotElapsed += dt;
             const float bobScale = motion.locomotion == "running" ||
                                            motion.locomotion == "sneaking" ? 1.5f : 0.9f;
             const float bob = std::sin(motion.stride * 2.0f) * bobScale * motion.speed +
@@ -2589,8 +2609,9 @@ void ClientApp::syncRemotePlayerTransforms(float deltaTime)
             pose = glm::rotate(pose, motion.facing, glm::vec3(0.0f, 1.0f, 0.0f));
             const float actionProgress = motion.actionDuration > 0.0f
                     ? 1.0f - motion.actionRemaining / motion.actionDuration : 1.0f;
-            const float actionPose = motion.actionRemaining > 0.0f
-                    ? std::sin(actionProgress * 3.14159265f) : 0.0f;
+            const float actionPose = motion.actionRemaining <= 0.0f ? 0.0f
+                    : motion.action == "reloading" ? gun::reloadPose(actionProgress)
+                                                   : std::sin(actionProgress * 3.14159265f);
             if (motion.action == "reloading")
                 pose = glm::translate(pose, glm::vec3(0.0f, -2.0f * actionPose, 0.0f));
             else if (motion.action == "shooting")
@@ -2649,6 +2670,11 @@ void ClientApp::syncRemotePlayerTransforms(float deltaTime)
                                           glm::vec3(0.0f, 0.0f, 1.0f));
                     gunPose = glm::rotate(gunPose, 3.14159265f,
                                           glm::vec3(0.0f, 1.0f, 0.0f));
+                    // The gun now points along +Z: push it back and lift the
+                    // muzzle as each shot kicks.
+                    const float kick = gun::shotKick(motion.shotElapsed);
+                    gunPose = glm::translate(gunPose, glm::vec3(0.0f, 0.0f, -1.5f * kick));
+                    gunPose = glm::rotate(gunPose, -0.15f * kick, glm::vec3(1.0f, 0.0f, 0.0f));
                 }
                 else
                 {
@@ -2668,6 +2694,15 @@ void ClientApp::syncRemotePlayerTransforms(float deltaTime)
                                             ? gun::magazineTravel(actionProgress) : 0.0f),
                                     0.0f));
                     it->second.magazine->setModel(magazinePose);
+                }
+                if (it->second.bolt)
+                {
+                    const auto action = gun::weaponAction(it->second.weaponType);
+                    const float travel = std::max(
+                            gun::shotBoltTravel(action, motion.shotElapsed),
+                            reloading ? gun::reloadBoltTravel(actionProgress) : 0.0f);
+                    it->second.bolt->setModel(glm::translate(
+                            gunPose, glm::vec3(0.0f, 0.0f, -action.boltTravel * travel)));
                 }
             }
             if (it->second.heldItem)

@@ -10,9 +10,14 @@ the OBJ, MTL, and PNG files. The models are used both in first person and as
 dropped pickups. Team assignment, scale, and placement are in
 `client/gamemode/weapon_profiles.hh`.
 
-The generator also writes `_body.obj` and `_magazine.obj` for each firearm.
-The two pieces render continuously while held; during reload the magazine
-slides out and returns. The unsplit OBJ remains available for ground pickups.
+The generator also writes `_body.obj`, `_magazine.obj`, and `_bolt.obj` for
+each firearm. The three pieces render together while held. The bolt is the
+part that works the action: the slide on pistols, the pump on the shotgun,
+the bolt handle on the AWP, the breech latch on the launcher, and the charging
+handle on the other guns. It travels back along -Z after each shot and is
+racked at the end of a reload, after the magazine (a shell on the shotgun)
+drops out and seats again. The unsplit OBJ remains available for ground
+pickups.
 
 `knife.obj` and `grenade.obj` are small hand-authored utility models. Their
 materials reuse the generated firearm swatches.

@@ -277,6 +277,7 @@ public:
         std::array<std::shared_ptr<spear::rendering::vulkan::OBJModel>, 5> parts;
         std::shared_ptr<spear::rendering::vulkan::OBJModel> weapon;
         std::shared_ptr<spear::rendering::vulkan::OBJModel> magazine;
+        std::shared_ptr<spear::rendering::vulkan::OBJModel> bolt;
         std::string weaponType;
         std::shared_ptr<spear::rendering::vulkan::OBJModel> heldItem;
         std::string heldItemType;
@@ -295,6 +296,8 @@ public:
         std::string action;
         float actionRemaining = 0.0f;
         float actionDuration = 0.0f;
+        /// Seconds since the last shot; drives the gun's kick and bolt cycle.
+        float shotElapsed = 10.0f;
         bool authoritative = false;
         bool initialized = false;
     };

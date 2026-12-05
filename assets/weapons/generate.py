@@ -109,7 +109,7 @@ class Mesh:
             self.face((near[i], near[j], far[j], far[i]), material)
 
     def write(self, name, directory):
-        for part in (None, "body", "magazine"):
+        for part in (None, "body", "magazine", "bolt"):
             obj = [f"# Original procedural low-poly {name} model", f"mtllib {name}.mtl"]
             obj.extend(f"v {x:.5f} {y:.5f} {z:.5f}" for x, y, z in self.vertices)
             material = None
@@ -161,6 +161,11 @@ def ak47():
     gun.box(-.069, .069, -.045, .079, 1.12, 1.23, "ak_metal")
     gun.box(-.047, .047, .075, .175, 1.21, 1.26, "ak_shadow")
     gun.box(-.075, .075, .17, .225, -.31, -.23, "ak_shadow")
+    # The charging handle rides the bolt carrier on the right side.
+    gun.part = "bolt"
+    gun.box(.125, .17, .035, .075, .06, .30, "ak_metal")
+    gun.box(.17, .23, .03, .085, .06, .12, "ak_edge")
+    gun.part = "body"
     gun.box(-.018, .018, .22, .29, -.29, -.27, "ak_edge")
     for z in (.58, .72, .86, 1.00):
         gun.box(-.111, -.103, -.005, .083, z, z + .025, "ak_shadow")
@@ -189,6 +194,11 @@ def m16():
     gun.cylinder_z(1.27, 1.91, .033, .015, "m16_metal", 10)
     gun.cylinder_z(1.87, 2.00, .058, .015, "m16_shadow", 8)
     gun.box(-.088, .088, .135, .169, -.34, .39, "m16_edge")
+    # T-shaped charging handle at the rear of the upper receiver.
+    gun.part = "bolt"
+    gun.box(-.025, .025, .17, .205, -.42, -.18, "m16_metal")
+    gun.box(-.085, .085, .17, .215, -.45, -.40, "m16_shadow")
+    gun.part = "body"
     gun.box(-.073, .073, .26, .304, -.17, .29, "m16_metal")
     gun.box(-.073, -.052, .17, .303, -.17, -.08, "m16_metal")
     gun.box(.052, .073, .17, .303, -.17, -.08, "m16_metal")
@@ -210,7 +220,14 @@ def pistol(name):
     width = .14 if heavy else .11
     front = .91 if heavy else .72
     gun.box(-width, width, -.08, .16, -.40, front, body)
+    # The slide and its sights recoil as one part.
+    gun.part = "bolt"
     gun.box(-width * 1.06, width * 1.06, .09, .25, -.42, front, slide)
+    gun.box(-.025, .025, .24, .30, -.32, -.28, detail)
+    gun.box(-.026, .026, .24, .31, front - .08, front - .04, detail)
+    if heavy:
+        gun.box(-width, width, .20, .29, -.32, front - .08, slide)
+    gun.part = "body"
     gun.part = "magazine"
     gun.box(-.078, .078, -.68, -.05, -.20, .12, body)
     gun.box(-.084, .084, -.70, -.64, -.23, .15, detail)
@@ -219,12 +236,8 @@ def pistol(name):
     gun.box(-.077, .077, -.11, -.06, .13, .40, detail)
     gun.cylinder_z(front - .05, front + .17, .042 if heavy else .035,
                    .055, slide, 8)
-    gun.box(-.025, .025, .24, .30, -.32, -.28, detail)
-    gun.box(-.026, .026, .24, .31, front - .08, front - .04, detail)
     if name == "usp":
         gun.cylinder_z(front + .10, front + .48, .061, .055, detail, 10)
-    if heavy:
-        gun.box(-width, width, .20, .29, -.32, front - .08, slide)
     return gun
 
 
@@ -243,6 +256,10 @@ def mp5():
     gun.cylinder_z(1.47, 1.67, .065, .025, "mp5_detail", 8)
     gun.box(-.085, .085, .14, .19, -.29, .34, "mp5_detail")
     gun.box(-.023, .023, .17, .31, 1.10, 1.14, "mp5_metal")
+    # Cocking lever on the left of the tube above the barrel.
+    gun.part = "bolt"
+    gun.box(-.21, -.15, -.02, .03, .92, 1.00, "mp5_metal")
+    gun.part = "body"
     for z in (.61, .77, .93, 1.09):
         gun.box(-.156, -.148, -.07, .02, z, z + .025, "mp5_detail")
         gun.box(.148, .156, -.07, .02, z, z + .025, "mp5_detail")
@@ -261,6 +278,9 @@ def m60():
     gun.silhouette([(-.28, -.13), (-.45, -.16), (-.59, -.68),
                     (-.37, -.70), (-.18, -.29)], .09, "m60_body")
     gun.box(-.04, .04, -.34, -.18, .00, .15, "m60_detail")
+    gun.part = "bolt"
+    gun.box(.17, .25, -.06, .00, .20, .30, "m60_metal")
+    gun.part = "body"
     # The ammunition box is the removable reload part.
     gun.part = "magazine"
     gun.box(-.40, -.14, -.64, -.15, -.15, .46, "m60_body")
@@ -305,6 +325,10 @@ def launcher():
     gun.box(-.19, .19, -.16, -.11, .58, 1.32, "launcher_body")
     gun.box(-.06, .06, .17, .25, -.24, .20, "launcher_dark")
     gun.box(-.022, .022, .24, .35, 1.43, 1.48, "launcher_metal")
+    # Breech latch, worked after every shot and reload.
+    gun.part = "bolt"
+    gun.box(.13, .19, .00, .07, .22, .36, "launcher_dark")
+    gun.part = "body"
     return gun
 
 
@@ -329,8 +353,10 @@ def awp():
     gun.cylinder_z(-.53, .86, .115, .31, "awp_scope", 12)
     gun.cylinder_z(.80, .89, .14, .31, "awp_metal", 12)
     gun.cylinder_z(-.58, -.49, .14, .31, "awp_metal", 12)
+    gun.part = "bolt"
     gun.box(.12, .23, .02, .10, -.10, .28, "awp_metal")
     gun.box(.21, .29, .05, .12, -.16, -.09, "awp_scope")
+    gun.part = "body"
     for z in (.71, .91, 1.11, 1.31):
         gun.box(-.17, -.155, -.055, .025, z, z + .025, "awp_metal")
         gun.box(.155, .17, -.055, .025, z, z + .025, "awp_metal")
@@ -355,11 +381,16 @@ def shotgun():
     gun.cylinder_z(.56, 1.77, .067, -.17, "shotgun_steel", 12)
     gun.box(-.028, .028, .115, .145, .73, 2.35, "shotgun_steel")
     gun.box(-.026, .026, .145, .23, 2.32, 2.37, "shotgun_steel")
-    gun.part = "magazine"
+    # The pump fore-end works the action after every shot.
+    gun.part = "bolt"
     gun.box(-.17, .17, -.26, -.085, .75, 1.54, "shotgun_wood")
     for z in (.84, .98, 1.12, 1.26, 1.40):
         gun.box(-.178, -.17, -.23, -.12, z, z + .035, "shotgun_rubber")
         gun.box(.17, .178, -.23, -.12, z, z + .035, "shotgun_rubber")
+    # A shell pushed into the loading port under the receiver on reload.
+    gun.part = "magazine"
+    gun.cylinder_z(.05, .30, .045, -.19, "shotgun_rubber", 8)
+    gun.cylinder_z(.00, .05, .05, -.19, "shotgun_steel", 8)
     return gun
 
 
