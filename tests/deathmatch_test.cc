@@ -9,6 +9,7 @@
 #include <shared/fall_death.hh>
 #include <shared/gungame.hh>
 #include <shared/kill_feed.hh>
+#include <shared/match_start.hh>
 #include <shared/player_rules.hh>
 
 #include <nexilis/client/packet.hh>
@@ -172,8 +173,42 @@ int main()
                         0.0f, 0.0f)) == server::CommandResult::invalid_input,
                 "Non-finite movement was accepted before team selection");
         room->setPlayerTeam(10, "Terrorist");
-        room->setPlayerTeam(20, "Counter Terrorist");
         auto shopper = server::ClientStorage::getClientById(10);
+        const auto startPosition = shopper->getObject3D().getPosition();
+        require(startPosition.x != beforeTeam.x || startPosition.z != beforeTeam.z,
+                "Deathmatch did not spawn the first player at the start of the countdown");
+        int matchStartMilliseconds = 0;
+        require(nx3d::match_start::decode(latestServerEvent(shooter, nx3d::match_start::kEvent),
+                                          matchStartMilliseconds) &&
+                        matchStartMilliseconds == nx3d::match_start::kMilliseconds,
+                "Deathmatch did not announce the full countdown");
+        require(room->onMovementInput(10, Vector3f{1.0f, 1.0f, 0.0f}, 1.0f),
+                "Valid movement packet was rejected during the countdown");
+        Registry::update(1.0f);
+        room->setPlayerTeam(20, "Counter Terrorist");
+        require(nx3d::match_start::decode(latestServerEvent(victim, nx3d::match_start::kEvent),
+                                          matchStartMilliseconds) && matchStartMilliseconds == 4000 &&
+                        nx3d::match_start::decode(latestServerEvent(shooter, nx3d::match_start::kEvent),
+                                                  matchStartMilliseconds) &&
+                        matchStartMilliseconds == nx3d::match_start::kMilliseconds,
+                "Team selection restarted the countdown for existing players");
+        require(!room->canDamage(10, 20) && !room->onPlayerAction(10, 12) &&
+                        shopper->getObject3D().getPosition().x == startPosition.x,
+                "Player moved or could act during the countdown");
+        victim.consumeAnimationEvents();
+        require(sendAsShooter(client::Packet::Room::Player3D::fire(
+                        shooter, Vector3f{0.0f, 0.0f, -1.0f}, 2)) ==
+                        server::CommandResult::success,
+                "A shot packet during the countdown caused a command error");
+        const auto countdownAnimations = victim.consumeAnimationEvents();
+        require(std::none_of(countdownAnimations.begin(), countdownAnimations.end(),
+                             [](const auto& event) { return event.state == "shooting"; }),
+                "A player fired during the match countdown");
+        Registry::update(nx3d::match_start::kSeconds - 1.0f);
+        require(room->canDamage(10, 20) &&
+                        nx3d::match_start::decode(latestServerEvent(victim, nx3d::match_start::kEvent),
+                                                  matchStartMilliseconds) && matchStartMilliseconds == 0,
+                "Deathmatch did not unlock at the end of the countdown");
         shopper->getObject3D().setPosition(Vector3f{-592.0f, 192.0f, 764.0f});
         require(room->onPlayerAction(10, 12), "Terrorist could not buy Desert Eagle at spawn");
         nx3d::economy::Snapshot purchase;
@@ -601,6 +636,7 @@ int main()
         gunGame.setNewMatchHandler([&](server::Room&) { ++newGunGameMatches; });
         gunGame.onTeamSelected(*room, 10);
         gunGame.onTeamSelected(*room, 20);
+        gunGame.update(*room, nx3d::match_start::kSeconds);
         server::ClientStorage::getClientById(10)->setUsername("Mägi 🚀");
         require(gunGame.weaponForSlot(10, 1) == "glock" &&
                         gunGame.weaponForSlot(10, 2).empty() &&
@@ -671,14 +707,20 @@ int main()
                                                        countdown) && countdown == 1,
                 "Gun Game countdown was not sent to every player");
         gunGame.update(*room, 1.0f);
-        require(gunGame.canDamage(10, 20) &&
+        require(!gunGame.canDamage(10, 20) &&
                         newGunGameMatches == 1 &&
                         gunGame.weaponForSlot(10, 1) == "glock" &&
                         gunGame.weaponForSlot(20, 1) == "glock" &&
                         room->getPlayerKills(10) == 0 &&
                         room->getPlayerDeaths(20) == 0 &&
                         room->getPlayerHealth(20) == 100.0f,
-                "Gun Game did not start a fresh match after 15 seconds");
+                "Gun Game did not spawn players into the countdown after results");
+        require(nx3d::match_start::decode(latestServerEvent(shooter, nx3d::match_start::kEvent),
+                                          matchStartMilliseconds) &&
+                        matchStartMilliseconds == nx3d::match_start::kMilliseconds,
+                "Gun Game rematch did not announce the countdown");
+        gunGame.update(*room, nx3d::match_start::kSeconds);
+        require(gunGame.canDamage(10, 20), "Gun Game rematch stayed frozen after the countdown");
 
         // Exercise a real Gun Game shot through the room command. The starter
         // Glock occupies primary slot 1 even though it is normally a sidearm.
@@ -692,6 +734,8 @@ int main()
             require(room->getPlayerTeam(id) == "Terrorist" ||
                             room->getPlayerTeam(id) == "Counter Terrorist",
                     "Gun Game did not assign a character automatically");
+        require(!room->canDamage(10, 20), "Gun Game accepted damage during its first countdown");
+        Registry::update(nx3d::match_start::kSeconds);
         room->setPlayerTeam(20, room->getPlayerTeam(10));
         require(room->canDamage(10, 20),
                 "Gun Game blocked damage against the same character model");

@@ -29,8 +29,8 @@ def main() -> None:
         shutil.copy2(executable, package / executable.name)
         shutil.copy2(nexilis, package / nexilis.name)
         shutil.copytree(ROOT / "assets", package / "assets")
-        shutil.copytree(ROOT / "spear" / "engine" / "assets", package / "spear" / "assets")
-        shutil.copytree(ROOT / "spear" / "engine" / "shaders", package / "spear" / "shaders")
+        subprocess.run(["cmake", "--install", str(args.build_dir), "--prefix", str(package),
+                        "--component", "spear_data"], check=True)
         queue = [executable, nexilis]
         copied = {nexilis.name}
         while queue:

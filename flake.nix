@@ -12,7 +12,7 @@
       flake = false;
     };
     spear = {
-      url = "github:NeuronActivation/spear/3b7760a057db460e7bfb6019aab6d5a0b732e711";
+      url = "github:NeuronActivation/spear/2ca1a5dc7f949617b605092e1e82cd5db53fcb37";
       flake = false;
     };
   };

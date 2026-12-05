@@ -95,6 +95,8 @@ void GameModeRegistry::assignRoom(nexilis::server::Room& room, nx3d::GameMode ga
     auto pickupMutex = std::make_shared<std::mutex>();
     room.setGameItemPickupHandler([authorityPtr, modePtr, pickupMutex](nexilis::server::Room& r, uint64_t id, uint64_t itemId)
                                   {
+        if (modePtr->matchStart().active())
+            return false;
         std::lock_guard lock(*pickupMutex);
         auto user = nexilis::server::ClientStorage::getClientById(id);
         auto* item = r.getGameItemById(itemId);
@@ -129,17 +131,19 @@ void GameModeRegistry::assignRoom(nexilis::server::Room& room, nx3d::GameMode ga
                          {
         authorityPtr->spawn(r, id, modePtr->preserveEquipmentOnSpawn(id));
         authorityPtr->refill(id); });
-    room.setMovementInputHandler([authorityPtr, roomId](uint64_t id,
+    room.setMovementInputHandler([authorityPtr, modePtr, roomId](uint64_t id,
                                                         const nexilis::Vector3f& input,
                                                         float yaw)
                                  {
         auto r = nexilis::server::RoomStorage::getRoomById(roomId);
-        return r && authorityPtr->move(*r, id, input, yaw); });
+        return r && (modePtr->matchStart().active() || authorityPtr->move(*r, id, input, yaw)); });
     room.setShotHandler([authorityPtr, modePtr, roomId](uint64_t id,
                                                         const nexilis::Vector3f& direction,
                                                         uint8_t slot, uint8_t action)
                                 -> std::optional<nexilis::server::Room::ShotHit>
                         {
+        if (modePtr->matchStart().active())
+            return std::nullopt;
         if (auto r = nexilis::server::RoomStorage::getRoomById(roomId))
         {
             const auto weapon = modePtr->weaponForSlot(id, slot);
@@ -159,6 +163,7 @@ void GameModeRegistry::assignRoom(nexilis::server::Room& room, nx3d::GameMode ga
     room.setTeamHandler([modePtr, authorityPtr](nexilis::server::Room& r, uint64_t playerId)
                         {
         modePtr->onTeamSelected(r, playerId);
+        modePtr->matchStart().sendTo(r, playerId);
         authorityPtr->sendBulletHoles(r, playerId);
     });
     room.setActionHandler([modePtr, authorityPtr, pickupMutex](nexilis::server::Room& r,
@@ -171,6 +176,8 @@ void GameModeRegistry::assignRoom(nexilis::server::Room& room, nx3d::GameMode ga
             const std::string weapon = modePtr->weaponForSlot(playerId, slot);
             return !weapon.empty() && authorityPtr->equipWeapon(r, playerId, weapon);
         }
+        if (modePtr->matchStart().active())
+            return false;
         const uint8_t slot = action == nx3d::economy::kDropPrimaryAction ? 1 :
                              action == nx3d::economy::kDropSecondaryAction ? 2 : 0;
         const auto weapon = slot ? modePtr->weaponForSlot(playerId, slot) : std::string{};
@@ -222,7 +229,7 @@ void GameModeRegistry::assignRoom(nexilis::server::Room& room, nx3d::GameMode ga
                                  nx3d::teamDamageEnabled(room.getName());
     room.setTeamDamageEnabled(allowTeamDamage);
     room.setCombatHandler([modePtr](uint64_t shooterId, uint64_t targetId)
-                          { return modePtr->canDamage(shooterId, targetId); });
+                          { return !modePtr->matchStart().active() && modePtr->canDamage(shooterId, targetId); });
     room.setTeamSelectionHandler([modePtr, gameMode](uint64_t playerId, const std::string&)
                                  {
         return gameMode != nx3d::GameMode::gungame && modePtr->canSelectTeam(playerId);

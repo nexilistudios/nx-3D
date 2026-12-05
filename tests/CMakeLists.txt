@@ -32,6 +32,12 @@ target_link_libraries(local_host_test PRIVATE Nexilis::nexilis Boost::json ${BUL
 add_test(NAME local_host COMMAND local_host_test)
 set_tests_properties(local_host PROPERTIES TIMEOUT 60)
 
+add_executable(player_roster_test player_roster_test.cc ${NX3D_TEST_SERVER_SOURCES})
+target_include_directories(player_roster_test PRIVATE .. ${BULLET_INCLUDE_DIRS})
+target_compile_definitions(player_roster_test PRIVATE PROJECT_ROOT="${CMAKE_SOURCE_DIR}")
+target_link_libraries(player_roster_test PRIVATE Nexilis::nexilis Boost::json ${BULLET_LIBRARIES} glm::glm)
+add_test(NAME player_roster COMMAND player_roster_test)
+
 add_executable(bullet_hole_test bullet_hole_test.cc)
 target_include_directories(bullet_hole_test PRIVATE ..)
 target_link_libraries(bullet_hole_test PRIVATE glm::glm)

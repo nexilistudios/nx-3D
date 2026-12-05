@@ -5,6 +5,7 @@
 #include <shared/bomb_damage.hh>
 #include <shared/bullet_hole.hh>
 #include <shared/kill_feed.hh>
+#include <shared/match_start.hh>
 #include <shared/player_rules.hh>
 #include <tests/server_event_test.hh>
 
@@ -105,7 +106,8 @@ int main()
 
     add(20, ct, "Counter Terrorist");
     GameModeRegistry::update(1.0f);
-    check(room->canDamage(10, 20), "Round failed to start");
+    check(!room->canDamage(10, 20) && !room->onPlayerAction(10, nx3d::economy::kDropBombAction),
+          "Bomb players could act during the match countdown");
     auto first = t.consumeMatchEvents();
     check(bomb(first).round == 1 && bomb(first).alive, "Bad first round state");
     nx3d::economy::Snapshot initialInventory;
@@ -118,6 +120,8 @@ int main()
                       { return event.client_id == 10 && event.state == "equipped" &&
                                event.weapon == "bomb"; }),
           "Bomb carrier did not start the round with the bomb equipped");
+    GameModeRegistry::update(nx3d::match_start::kSeconds);
+    check(room->canDamage(10, 20), "Bomb match stayed frozen after its countdown");
 
     auto ctUser = server::ClientStorage::getClientById(20);
     ctUser->getObject3D().setPosition(Vector3f{355.0f, -48.0f, -2364.0f});
@@ -405,8 +409,9 @@ int main()
     check(bomb(newMatch).phase == "live" && bomb(newMatch).round == 1 &&
                   bomb(newMatch).terrorist_score == 0 &&
                   bomb(newMatch).counter_terrorist_score == 0 &&
-                  room->getPlayerKills(10) == 0 && room->getPlayerDeaths(20) == 0,
-          "Bomb room did not start a fresh match after 15 seconds");
+                  room->getPlayerKills(10) == 0 && room->getPlayerDeaths(20) == 0 &&
+                  !room->canDamage(10, 20),
+          "Bomb room did not spawn players into the countdown after results");
     bool clearedBulletHoles = false;
     for (const auto& event : t.consumeServerRoomEvents())
         if (event.event == "bullet_holes_clear" && event.payload.is_string())

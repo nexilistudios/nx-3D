@@ -1,6 +1,7 @@
 #ifndef NX3D_SERVER_GAMEMODE_GAME_MODE_HH
 #define NX3D_SERVER_GAMEMODE_GAME_MODE_HH
 
+#include <server/gamemode/match_start.hh>
 #include <shared/gamemode.hh>
 
 #include <nexilis/server/room.hh>
@@ -23,6 +24,8 @@ class GameMode
 {
 public:
     virtual ~GameMode() = default;
+
+    const MatchStart& matchStart() const { return m_matchStart; }
 
     void setNewMatchHandler(std::function<void(nexilis::server::Room&)> handler)
     {
@@ -74,6 +77,8 @@ public:
     }
 
 protected:
+    MatchStart m_matchStart;
+
     void newMatchStarted(nexilis::server::Room& room)
     {
         if (m_newMatchHandler)

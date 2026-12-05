@@ -7,6 +7,7 @@ namespace nx3d::client::gamemode
 void GunGameMode::onGunGameResult(ClientApp& app, const nx3d::gungame::Result& result)
 {
     m_result = result;
+    m_stageWeapon.clear();
     if (m_restartSeconds < 0)
         m_restartSeconds = nx3d::gungame::kRestartSeconds;
     m_triggerHeld = false;
@@ -23,7 +24,6 @@ void GunGameMode::onGunGameCountdown(ClientApp& app, int seconds)
     }
     m_restartSeconds = -1;
     m_result.reset();
-    m_stageWeapon.clear();
     app.ui->roundText.setString("");
     app.ui->hideLeaderboard();
 }

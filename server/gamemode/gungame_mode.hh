@@ -36,7 +36,7 @@ public:
     bool canDamage(uint64_t, uint64_t) const override
     {
         std::lock_guard lock(m_progressMutex);
-        return !m_finished;
+        return !m_finished && !m_matchStart.active();
     }
 
 protected:

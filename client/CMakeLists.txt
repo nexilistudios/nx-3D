@@ -13,7 +13,15 @@ include(../cmake/Nexilis.cmake)
 find_package(SDL3 REQUIRED)
 find_package(SDL3_image REQUIRED)
 find_package(SDL3_ttf REQUIRED)
-add_subdirectory(../spear/engine spear_engine)
+set(_spear_checkout "${CMAKE_CURRENT_SOURCE_DIR}/../spear")
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../spear/engine/CMakeLists.txt")
+  set(_spear_checkout "${CMAKE_CURRENT_SOURCE_DIR}/../../spear")
+endif()
+set(NX3D_SPEAR_DIR "${_spear_checkout}" CACHE PATH "Spear checkout used to build the client")
+set(_spear_engine "${NX3D_SPEAR_DIR}/engine")
+add_subdirectory("${_spear_engine}" spear_engine)
+install(DIRECTORY "${_spear_engine}/assets" "${_spear_engine}/shaders"
+        DESTINATION spear COMPONENT spear_data EXCLUDE_FROM_ALL)
 
 get_target_property(_spear_links spear INTERFACE_LINK_LIBRARIES)
 

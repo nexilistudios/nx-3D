@@ -5,6 +5,7 @@
 #include <server/host.hh>
 
 #include <shared/brush_map.hh>
+#include <shared/match_start.hh>
 
 #include <nexilis/client/client_api.hh>
 #include <nexilis/client/create_client_config.hh>
@@ -132,7 +133,8 @@ int main()
                                     return true;
                         return false;
                     },
-                    std::chrono::seconds(5)),
+                    // Bots stay frozen during the match start countdown.
+                    std::chrono::milliseconds(nx3d::match_start::kMilliseconds) + std::chrono::seconds(5)),
             "Bots did not move");
     require(waitFor([&]
                     {

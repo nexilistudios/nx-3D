@@ -254,6 +254,8 @@ void DeathmatchMode::update(ClientApp& app, float delta_time)
         m_firstPersonGun->updateAnimation(delta_time, velocity, app.movement_controller.isOnGround());
 
     // --- Automatic fire while the trigger is held ---
+    if (app.isMatchStarting())
+        m_triggerHeld = false;
     if (m_health > 0 && m_triggerHeld && m_weaponPickedUp &&
         getWeaponProfile(m_pickedUpItemType).automatic && m_fireCooldown <= 0.0f)
     {
@@ -341,10 +343,8 @@ void DeathmatchMode::update(ClientApp& app, float delta_time)
     {
         for (auto& entry : evt.entries)
         {
-            if (entry.id == 0)
-                continue;
-            m_leaderboard[entry.id] =
-                    {entry.id, entry.username, entry.team, entry.kills, entry.deaths};
+            ui::mergeLeaderboardEntry(m_leaderboard,
+                    {entry.id, entry.username, entry.team, entry.kills, entry.deaths});
         }
 
         // If the Tab board is currently open, refresh it from the local table
@@ -733,7 +733,10 @@ void DeathmatchMode::installOverlay(ClientApp& app)
         else if (app.currentState == ClientApp::State::Game && m_activeSlot <= 2 && m_health > 0)
             app.crosshair->render(width, height, 0, 0, m_crosshairSpread);
         if (app.currentState == ClientApp::State::Game || app.currentState == ClientApp::State::Buy)
-            app.ui->killFeed().render(ctx); });
+        {
+            app.ui->killFeed().render(ctx);
+            app.ui->renderMatchStartOverlay(ctx);
+        } });
 }
 
 glm::vec3 DeathmatchMode::pickSpawnPoint()

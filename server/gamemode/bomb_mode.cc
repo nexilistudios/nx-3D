@@ -387,6 +387,8 @@ void BombMode::startRound(nexilis::server::Room& room)
         m_changedTeams.clear();
     }
     ++m_round;
+    if (m_round == 1)
+        m_matchStart.start();
     m_phase = Phase::live;
     m_seconds = kRoundSeconds;
     m_planted = false;
@@ -434,6 +436,8 @@ void BombMode::startRound(nexilis::server::Room& room)
         std::lock_guard spawnLock(m_spawnPolicyMutex);
         m_preserveSpawns.clear();
     }
+    if (m_round == 1)
+        m_matchStart.publish(room);
     publish(room);
 }
 
@@ -462,6 +466,8 @@ void BombMode::update(nexilis::server::Room& room, float dt)
     m_economy.updateGrenades(room, dt);
     std::lock_guard lock(m_mutex);
     reconcile(room);
+    if (m_matchStart.advance(room, dt))
+        return;
     if (m_phase == Phase::live && !m_planted)
     {
         uint64_t nextCarrier = 0;

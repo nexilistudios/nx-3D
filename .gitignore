@@ -12,7 +12,9 @@ dist
 *.brush.bak
 *.brush.saving
 
-nxcsserver.tar
-
 # Locally generated server TLS identity
 /tls/
+
+# Items related to uploading the server
+upload_server.sh
+nxcsserver.tar

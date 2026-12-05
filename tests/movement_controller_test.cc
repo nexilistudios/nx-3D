@@ -1,5 +1,6 @@
 #include <spear/camera.hh>
 #include <spear/movement_controller.hh>
+#include <client/app/cosmetic_physics.hh>
 #include <shared/brush_mesh.hh>
 #include <shared/economy.hh>
 #include <fstream>
@@ -25,10 +26,101 @@ struct SpawnContact : btCollisionWorld::ContactResultCallback
         return 0.0f;
     }
 };
+
+bool nearbyPlayerGrounding()
+{
+    btDefaultCollisionConfiguration config;
+    btCollisionDispatcher dispatcher(&config);
+    btDbvtBroadphase broadphase;
+    btSequentialImpulseConstraintSolver solver;
+    btDiscreteDynamicsWorld world(&dispatcher, &broadphase, &solver, &config);
+    world.setGravity({0.0f, -800.0f, 0.0f});
+    btStaticPlaneShape floor({0.0f, 1.0f, 0.0f}, 0.0f);
+    btRigidBody::btRigidBodyConstructionInfo floorInfo(0.0f, nullptr, &floor);
+    btRigidBody floorBody(floorInfo);
+    world.addRigidBody(&floorBody);
+
+    // A nearby corpse has tipped onto its side across the spawn. Its top
+    // blocks all five ground probes, hiding the real floor beneath it.
+    btBoxShape peerShape({18.0f, 38.0f, 14.0f});
+    btTransform transform;
+    transform.setIdentity();
+    transform.setOrigin({0.0f, 14.0f, 0.0f});
+    transform.setRotation(btQuaternion({1.0f, 0.0f, 0.0f}, SIMD_HALF_PI));
+    btDefaultMotionState motion(transform);
+    btRigidBody::btRigidBodyConstructionInfo peerInfo(0.0f, &motion, &peerShape);
+    btRigidBody peer(peerInfo);
+    world.addRigidBody(&peer);
+    nx3d::client::addCosmeticRigidBody(world, peer);
+
+    spear::Camera camera({0.0f, 64.0f, 0.0f});
+    spear::MovementController movement(camera, &world, 64.0f);
+    movement.resetVerticalMotion();
+    const std::unordered_map<SDL_Keycode, bool> idle{
+            {SDLK_W, false}, {SDLK_S, false}, {SDLK_A, false}, {SDLK_D, false}, {SDLK_SPACE, false}};
+    for (int frame = 0; frame < 180; ++frame)
+        movement.processInput(idle, 1.0f / 60.0f);
+    const bool grounded = movement.isOnGround() &&
+                          std::abs(camera.getPosition().y - 64.0f) < 0.01f;
+    if (!grounded)
+        std::cerr << "Nearby player collider made spawn fall through the floor: y="
+                  << camera.getPosition().y << '\n';
+
+    // Re-register the same body as a dynamic death animation, just as the
+    // client does. It must still hit the floor without obstructing players.
+    world.removeRigidBody(&peer);
+    btVector3 inertia;
+    peerShape.calculateLocalInertia(65.0f, inertia);
+    peer.setMassProps(65.0f, inertia);
+    peer.updateInertiaTensor();
+    peer.setCollisionFlags(peer.getCollisionFlags() & ~btCollisionObject::CF_STATIC_OBJECT);
+    transform.setOrigin({0.0f, 100.0f, 0.0f});
+    peer.setWorldTransform(transform);
+    motion.setWorldTransform(transform);
+    nx3d::client::addCosmeticRigidBody(world, peer);
+    peer.activate(true);
+    for (int frame = 0; frame < 300; ++frame)
+    {
+        world.stepSimulation(1.0f / 120.0f, 1, 1.0f / 120.0f);
+        movement.processInput(idle, 1.0f / 120.0f);
+    }
+    const bool corpseLanded = std::abs(peer.getWorldTransform().getOrigin().y() - 14.0f) < 0.2f;
+    if (!corpseLanded)
+        std::cerr << "Cosmetic corpse no longer collides with the map floor: y="
+                  << peer.getWorldTransform().getOrigin().y() << '\n';
+
+    movement.setMovementModifiers(40.0f, 0.4f, 0.5f);
+    auto crouch = idle;
+    crouch[SDLK_LCTRL] = true;
+    movement.processInput(crouch, 1.0f / 60.0f);
+    movement.processInput(idle, 1.0f / 60.0f);
+    const bool canStand = !movement.isCrouched() && movement.isOnGround() &&
+                          std::abs(camera.getPosition().y - 64.0f) < 0.01f;
+    if (!canStand)
+        std::cerr << "Cosmetic corpse blocked standing or grounding at spawn\n";
+
+    btCapsuleShape capsule(7.68f, 57.6f - 2.0f * 7.68f);
+    btTransform from, to;
+    from.setIdentity();
+    to.setIdentity();
+    from.setOrigin({-50.0f, 38.4f, 0.0f});
+    to.setOrigin({50.0f, 38.4f, 0.0f});
+    btCollisionWorld::ClosestConvexResultCallback sweep(from.getOrigin(), to.getOrigin());
+    world.convexSweepTest(&capsule, from, to, sweep);
+    if (sweep.hasHit())
+        std::cerr << "Cosmetic corpse blocked player movement at spawn\n";
+
+    world.removeRigidBody(&peer);
+    world.removeRigidBody(&floorBody);
+    return grounded && corpseLanded && canStand && !sweep.hasHit();
+}
 }
 
 int main()
 {
+    if (!nearbyPlayerGrounding())
+        return 1;
+
     btDefaultCollisionConfiguration config;
     btCollisionDispatcher dispatcher(&config);
     btDbvtBroadphase broadphase;

@@ -2,6 +2,7 @@
 #define NX3D_CLIENT_UI_UI_HH
 
 #include <client/ui/kill_feed.hh>
+#include <client/ui/leaderboard_entry.hh>
 #include <spear/spear_vulkan.hh>
 #include <shared/economy.hh>
 #include <shared/gungame.hh>
@@ -15,16 +16,6 @@
 
 namespace nx3d::client::ui
 {
-
-/// One row of the in-game leaderboard.
-struct LeaderboardEntry
-{
-    uint64_t id = 0;
-    std::string username;
-    std::string team;
-    uint64_t kills = 0;
-    uint64_t deaths = 0;
-};
 
 struct PlayerNameplate
 {
@@ -87,6 +78,8 @@ public:
     void showTeamSelectTexts();
     /// Register the in-game HUD (clears previous UI).
     void showGameHudTexts();
+    void setMatchStartCountdown(int seconds);
+    void renderMatchStartOverlay(spear::ui::RenderContext ctx);
     /// Show the players already assigned to each side on the team screen.
     void setTeamRoster(const std::vector<LeaderboardEntry>& entries);
     void showBuyMenu(BuyStyle style, const nx3d::economy::Snapshot& state,
@@ -155,6 +148,8 @@ public:
     spear::ui::vulkan::Text wastedText;
     spear::ui::vulkan::Text teamDisplayText;
     spear::ui::vulkan::Text roundText;
+    spear::ui::vulkan::Text matchStartLabel;
+    spear::ui::vulkan::Text matchStartNumber;
     spear::ui::vulkan::Text matchStatusText;
     spear::ui::vulkan::Text bombText;
     spear::ui::vulkan::Text moneyText;
@@ -215,6 +210,7 @@ public:
 private:
     void buildPauseMenu();
     void buildDeathOverlay();
+    void buildMatchStartOverlay();
     void buildLeaderboard();
     void buildChat();
     void buildBuyMenu();
@@ -241,6 +237,7 @@ private:
     std::shared_ptr<spear::ui::vulkan::Quad2D> m_pauseBackdropQuad;
     std::shared_ptr<spear::ui::vulkan::Quad2D> m_deathBackdropQuad;
     std::shared_ptr<spear::ui::vulkan::Quad2D> m_deathBandQuad;
+    std::shared_ptr<spear::ui::vulkan::Quad2D> m_matchStartBackdrop;
     std::shared_ptr<spear::ui::vulkan::Quad2D> m_pausePanelBorder;
     std::shared_ptr<spear::ui::vulkan::Quad2D> m_pausePanel;
     std::shared_ptr<spear::ui::vulkan::Quad2D> m_pauseCTButton;
