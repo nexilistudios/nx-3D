@@ -10,6 +10,9 @@ namespace nx3d::client::gun
 
 namespace
 {
+/// How far the magazine drops out of the gun during a reload, in model units.
+constexpr float kMagazineDrop = 1.1f;
+
 std::string partPath(const std::string& path, const char* part)
 {
     const auto extension = path.rfind(".obj");
@@ -42,11 +45,18 @@ FirstPersonGun::FirstPersonGun(VkDevice device,
       m_modelCenter(model_center)
 {
     if (separated_magazine)
+    {
         m_magazine = std::make_unique<OBJModel>(
                 device, physDevice, commandPool, graphicsQueue,
                 partPath(object_path, "magazine"), material_path,
                 descriptorPool, descriptorSetLayout,
                 spear::physics::bullet::ObjectData({}, 0.0f, {}, {1.0f, 1.0f, 1.0f}));
+        m_bolt = std::make_unique<OBJModel>(
+                device, physDevice, commandPool, graphicsQueue,
+                partPath(object_path, "bolt"), material_path,
+                descriptorPool, descriptorSetLayout,
+                spear::physics::bullet::ObjectData({}, 0.0f, {}, {1.0f, 1.0f, 1.0f}));
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -62,11 +72,13 @@ void FirstPersonGun::render(spear::Camera& camera)
     // nearby weapon visibly tremble as the player moves or turns.
     glm::vec3 offset = m_viewOffset + m_motion.bob + m_motion.reload_offset;
     offset.y += m_motion.recoil;
+    offset.z -= m_motion.kickback;
     offset.z = -offset.z; // Positive forward distance becomes view-space -Z.
     glm::mat4 model = glm::translate(glm::mat4(1.0f), offset);
 
     // Apply view rotation offsets (tilt the gun)
-    model = glm::rotate(model, glm::radians(m_viewRotation.x + m_motion.recoil * 10.0f),
+    model = glm::rotate(model, glm::radians(m_viewRotation.x + m_motion.recoil * 10.0f +
+                                            m_motion.reload_pitch),
                         glm::vec3(1.0f, 0.0f, 0.0f));
     model = glm::rotate(model, glm::radians(m_viewRotation.y),
                         glm::vec3(0.0f, 1.0f, 0.0f));
@@ -95,9 +107,15 @@ void FirstPersonGun::render(spear::Camera& camera)
     {
         glm::mat4 magazineModel = model;
         magazineModel = glm::translate(magazineModel,
-                                       glm::vec3(0.0f, -0.75f * m_motion.magazineOffset(), 0.0f));
+                                       glm::vec3(0.0f, -kMagazineDrop * m_motion.magazineOffset(), 0.0f));
         m_magazine->setModel(magazineModel);
         m_magazine->render(viewCamera);
+    }
+    if (m_bolt)
+    {
+        // The model points along +Z, so the bolt travels back along -Z.
+        m_bolt->setModel(glm::translate(model, glm::vec3(0.0f, 0.0f, -m_motion.boltOffset())));
+        m_bolt->render(viewCamera);
     }
     spear::rendering::vulkan::g_frameContext.viewModel = false;
 }
@@ -113,7 +131,7 @@ void FirstPersonGun::updateAnimation(float delta_time, const glm::vec3& velocity
 
 void FirstPersonGun::addRecoil(float amount)
 {
-    m_motion.kick(amount);
+    m_motion.fire(amount);
 }
 
 void FirstPersonGun::startReload(float duration)

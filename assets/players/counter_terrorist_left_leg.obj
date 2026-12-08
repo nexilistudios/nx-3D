@@ -1,4 +1,4 @@
-# Original low-poly nx-3D player model; regenerate with generate.py
+# Original low-poly nx-3D player model
 mtllib counter_terrorist.mtl
 o counter_terrorist_left_leg
 v -8.9926 -32.7544 0.0000

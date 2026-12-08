@@ -51,10 +51,15 @@ public:
     void updateAnimation(float delta_time, const glm::vec3& velocity, bool grounded);
     void resetAnimation()
     {
-        m_motion = {};
+        m_motion = {.action = m_motion.action};
+    }
+    /// How the gun's bolt, slide, or pump moves when it fires and reloads.
+    void setAction(const WeaponAction& action)
+    {
+        m_motion.action = action;
     }
 
-    // Call on fire to produce a quick kick.
+    // Call on fire: kick, push back, and cycle the action.
     void addRecoil(float amount);
     void startReload(float duration);
 
@@ -64,12 +69,13 @@ private:
     glm::vec3 m_modelCenter{0.0f, -0.05f, 0.20f};
 
     // View-space offset/rotation
-    glm::vec3 m_viewOffset{0.68f, -0.58f, 2.25f};
-    glm::vec3 m_viewRotation{-10.0f, 33.0f, -12.0f};
+    glm::vec3 m_viewOffset{0.42f, -0.42f, 1.55f};
+    glm::vec3 m_viewRotation{1.0f, 5.0f, -4.0f};
 
     // Animation state
     WeaponMotion m_motion;
     std::unique_ptr<spear::rendering::vulkan::OBJModel> m_magazine;
+    std::unique_ptr<spear::rendering::vulkan::OBJModel> m_bolt;
 };
 
 } // namespace nx3d::client::gun

@@ -50,6 +50,21 @@ int main(int argc, char* argv[])
                          { return std::string_view(arg) == option; }); };
     const bool editMap = hasOption("--map-editor");
     const bool previewMap = hasOption("--map-preview");
+    const bool singlePlayer = hasOption("--single-player");
+    std::size_t singlePlayerBots = 5;
+    for (int i = 1; i < argc; ++i)
+        if (std::string_view(argv[i]) == "--bots")
+        {
+            int count = -1;
+            if (++i < argc)
+                count = std::atoi(argv[i]);
+            if (count < 0 || count > 15 || (i < argc && std::string_view(argv[i]) != std::to_string(count)))
+            {
+                std::cerr << "--bots requires a number from 0 through 15\n";
+                return 1;
+            }
+            singlePlayerBots = static_cast<std::size_t>(count);
+        }
     std::string mapPath;
     for (int i = 1; i < argc; ++i)
         if (std::string_view(argv[i]) == "--map")
@@ -75,7 +90,7 @@ int main(int argc, char* argv[])
             tlsPin = nx3d::findServerPin(tlsOptions, argv[0]);
     }
     if (authenticationMode == nexilis::server::AuthenticationMode::tls &&
-        !nx3d::isValidPublicKeyPin(tlsPin) && !previewMap && !editMap)
+        !nx3d::isValidPublicKeyPin(tlsPin) && !previewMap && !editMap && !singlePlayer)
     {
         std::cerr << "A valid server public-key pin is required for TLS. "
                   << "Pass -tls-pin <64 hex digits> or provide tls/server.pin.\n";
@@ -83,7 +98,8 @@ int main(int argc, char* argv[])
     }
 
     nx3d::client::ClientApp app(serverAddress, username, argc > 1 && !previewMap && !editMap,
-                                previewMap, editMap, mapPath, authenticationMode, tlsPin);
+                                previewMap, editMap, mapPath, authenticationMode, tlsPin, singlePlayer,
+                                singlePlayerBots);
     app.run();
 
     return 0;

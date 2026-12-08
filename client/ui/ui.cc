@@ -185,7 +185,7 @@ Ui::Ui(VkDevice device,
     usernameInputText.setColor(SDL_Color{0, 200, 255, 255});
     usernameInputText.setPosition(glm::vec2(-0.8f, -0.1f));
 
-    serverInputInstructions.setString("Type and press Enter   |   Tab: Switch field   |   ESC: Quit");
+    serverInputInstructions.setString("Enter: Connect  |  Tab: Switch field  |  F2: Single player  |  ESC: Quit");
     serverInputInstructions.setColor(SDL_Color{200, 200, 200, 255});
     serverInputInstructions.setPosition(glm::vec2(-0.8f, -0.8f));
 

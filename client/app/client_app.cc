@@ -16,11 +16,12 @@
 #include <client/gamemode/weapon_profiles.hh>
 #include <client/gun/weapon_motion.hh>
 #include <client/project_root.hh>
+#include <server/host.hh>
 
 #include <nexilis/client/create_client_config.hh>
 #include <nexilis/client/packet.hh>
 #include <nexilis/cmd_line_options.hh>
-#include <nexilis/start_client.hh>
+#include <nexilis/ports.hh>
 #include <nexilis/udp_client.hh>
 #include <nexilis/util.hh>
 
@@ -30,12 +31,17 @@
 #include <shared/network_tls.hh>
 #include <shared/player_rules.hh>
 
+#include <boost/asio/io_context.hpp>
+#include <boost/asio/ip/tcp.hpp>
+
 #include <glm/gtc/quaternion.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
+#include <future>
 #include <iostream>
 #include <iomanip>
 #include <iterator>
@@ -77,15 +83,15 @@ std::string settingsPath()
     return path;
 }
 
-/// Password-protected sessions use the game's shared join credential.
+/// Password-protected sessions use the server's shared join credential.
 nexilis::client::ClientConfig clientConfig(const std::string& address,
                                            nexilis::server::AuthenticationMode mode,
-                                           const std::string& pin)
+                                           const std::string& pin, const std::string& password)
 {
     auto config = mode == nexilis::server::AuthenticationMode::password_protected
             ? nexilis::client::createClientConfig(
-                      address, "password", "nx3d-" + std::to_string(nexilis::Util::getRandomUint64()),
-                      "password")
+                      address, password, "nx3d-" + std::to_string(nexilis::Util::getRandomUint64()),
+                      password)
             : nexilis::client::ClientConfig{};
     if (mode != nexilis::server::AuthenticationMode::password_protected)
     {
@@ -108,12 +114,72 @@ nexilis::client::ClientConfig clientConfig(const std::string& address,
         config.setTls(false);
     return config;
 }
+
+/// Like nexilis::startClient, but asks for the room list repeatedly. Servers
+/// admit new sessions to rooms on their next tick, so over a fast link the
+/// first list can come back empty and the lobby would wait out the timeout.
+std::thread startClient(nexilis::client::ClientAPI& client_api, nexilis::TCPClient& tcp_client,
+                        std::vector<nexilis::RoomInfo>& rooms, std::atomic<bool>& ready, std::mutex& mtx)
+{
+    using packet = nexilis::client::Packet;
+    return std::thread([&client_api, &tcp_client, &rooms, &ready, &mtx]()
+    {
+        const auto failed = [&]
+        { return tcp_client.getProtocolStatus() == nexilis::client::ProtocolStatus::error; };
+        tcp_client.start();
+        if (failed())
+            return;
+
+        tcp_client.sendMessage(packet::Get::General::clientId(client_api));
+        while (!client_api.isInitialized())
+        {
+            if (failed())
+                return;
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+
+        // Give up after about five seconds; the lobby then shows no rooms.
+        for (int attempt = 0; attempt < 20; ++attempt)
+        {
+            if (failed())
+                return;
+            tcp_client.sendMessage(packet::Get::Info::rooms(client_api));
+            std::promise<void> roomsPromise;
+            auto roomsFuture = roomsPromise.get_future();
+            client_api.waitUntilRoomsCreated(roomsPromise, 5, 50)();
+            try
+            {
+                roomsFuture.get();
+                break;
+            }
+            catch (const std::exception&)
+            {
+            }
+        }
+
+        {
+            std::lock_guard<std::mutex> lock(mtx);
+            for (const auto& room : client_api.getActiveRooms())
+                rooms.push_back(nexilis::RoomInfo{room.getId(), room.getName()});
+        }
+        ready = true;
+    });
+}
+
+/// Ask the OS for a TCP port that is free right now.
+uint16_t findFreeTcpPort()
+{
+    boost::asio::io_context context;
+    boost::asio::ip::tcp::acceptor acceptor(context, {boost::asio::ip::tcp::v4(), 0});
+    return acceptor.local_endpoint().port();
+}
 }
 
 ClientApp::ClientApp(const std::string& initialServerAddress, const std::string& initialUsername,
                      bool connectOnStart, bool previewMap, bool editMap, const std::string& mapPath,
                      nexilis::server::AuthenticationMode authenticationMode,
-                     const std::string& serverPublicKeyPin)
+                     const std::string& serverPublicKeyPin, bool singlePlayer,
+                     std::size_t singlePlayerBots)
     : window("nx_3D game", spear::BaseWindow::Size{820, 640}),
       camera((previewMap || editMap) ? glm::vec3(-400.0f, 3200.0f, 1800.0f) : glm::vec3(-1600.0f, 64.0f, -2600.0f),
              glm::vec3(0.f, 1.f, 0.f), (previewMap || editMap) ? -90.0f : 90.0f,
@@ -128,8 +194,9 @@ ClientApp::ClientApp(const std::string& initialServerAddress, const std::string&
       serverAddress(initialServerAddress),
       authenticationMode(authenticationMode),
       serverPublicKeyPin(serverPublicKeyPin),
+      singlePlayerBots(singlePlayerBots),
       username(initialUsername.empty() ? "username_" + std::to_string(nexilis::Util::getRandomInt(1000000, 9999999)) : chat::limitBytes(initialUsername, 64)),
-      client_api(clientConfig(serverAddress, authenticationMode, serverPublicKeyPin)),
+      client_api(clientConfig(serverAddress, authenticationMode, serverPublicKeyPin, joinPassword)),
       tcp_client(client_api),
       udp_client(client_api)
 {
@@ -238,6 +305,12 @@ ClientApp::ClientApp(const std::string& initialServerAddress, const std::string&
         ui->registerText(ui->matchStatusText);
         SDL_SetWindowRelativeMouseMode(window.getSDLWindow(), !editMap);
         if (editMap) mapEditor = std::make_unique<editor::MapEditor>(*this);
+    }
+    else if (singlePlayer)
+    {
+        currentState = State::Connecting;
+        ui->showMenuTexts();
+        startSinglePlayer();
     }
     else if (connectOnStart)
     {
@@ -515,12 +588,42 @@ void ClientApp::connect(const std::string& address)
     udp_client.stop();
     tcp_client.stop();
     client_api = nexilis::client::ClientAPI(
-            clientConfig(serverAddress, authenticationMode, serverPublicKeyPin));
+            clientConfig(serverAddress, authenticationMode, serverPublicKeyPin, joinPassword));
     tcp_client = protocol_manager.createProtocol<nexilis::TCPClient>(client_api);
     udp_client = protocol_manager.createProtocol<nexilis::UDPClient>(client_api);
 
-    auto start_client = nexilis::startClient(client_api, tcp_client, rooms, ready, mtx);
+    auto start_client = startClient(client_api, tcp_client, rooms, ready, mtx);
     start_client.detach();
+}
+
+void ClientApp::startSinglePlayer()
+{
+    if (!localServer)
+    {
+        // Nexilis listens on every interface, so use fresh ports and a random
+        // join password to keep others on the network out of the session.
+        joinPassword = std::to_string(nexilis::Util::getRandomUint64());
+        nx3d::server::HostOptions options;
+        options.password = joinPassword;
+        options.botsPerRoom = singlePlayerBots;
+        try
+        {
+            nexilis::Ports::setBoostTCPPort(findFreeTcpPort());
+            nexilis::Ports::setBoostTCPSessionPort(0);
+            nexilis::Ports::setBoostUDPPort(0);
+            localServer = std::make_unique<nx3d::server::Host>(options);
+        }
+        catch (const std::exception& error)
+        {
+            ui->statusText.setString(std::string("Could not start single player: ") + error.what());
+            return;
+        }
+        nexilis::Ports::setBoostUDPPort(localServer->udpPort());
+    }
+    authenticationMode = nexilis::server::AuthenticationMode::password_protected;
+    localServerConnectRetry = 3.0f;
+    connect("127.0.0.1");
+    ui->statusText.setString("Starting single player...");
 }
 
 void ClientApp::showLobbyRooms(int selectedIndex)
@@ -1291,6 +1394,7 @@ void ClientApp::cleanQuit()
     }
     udp_client.stop();
     tcp_client.stop();
+    localServer.reset();
     vkDestroyDescriptorSetLayout(renderer.getDevice(), descriptorSetLayout, nullptr);
     vkDestroyDescriptorPool(renderer.getDevice(), descriptorPool, nullptr);
     exit(0);
@@ -1326,8 +1430,18 @@ void ClientApp::run()
         audio_system.update();
 
         // --- State machine ---
-        if (currentState == State::Connecting &&
+        if (currentState == State::Connecting && localServer && localServerConnectRetry > 0.0f &&
             tcp_client.getProtocolStatus() == nexilis::client::ProtocolStatus::error)
+        {
+            // The local server listens on its own thread; retry until it accepts.
+            localServerConnectRetry -= delta_time;
+            if (localServerConnectRetry <= 0.0f)
+                ui->statusText.setString("Could not connect to the single player server.");
+            else
+                connect("127.0.0.1");
+        }
+        else if (currentState == State::Connecting &&
+                 tcp_client.getProtocolStatus() == nexilis::client::ProtocolStatus::error)
             ui->statusText.setString("Connection failed. Check the server address and TCP port settings.");
 
         if (currentState == State::Connecting && ready && !menuPopulated)
@@ -1504,6 +1618,14 @@ void ClientApp::run()
                     else if (event.key.key == SDLK_TAB)
                     {
                         activeTextInputField = (activeTextInputField + 1) % 2;
+                    }
+                    else if (event.key.key == SDLK_F2)
+                    {
+                        if (!usernameInput.empty())
+                            username = usernameInput;
+                        ui->showMenuTexts();
+                        currentState = State::Connecting;
+                        startSinglePlayer();
                     }
                     else if (event.key.key == SDLK_BACKSPACE)
                     {
@@ -2180,6 +2302,11 @@ void ClientApp::retireRemotePlayerParts(RemotePlayerVisual& visual)
         scene_manager.getCurrentScene()->removeObject(visual.magazine->getId());
         pendingDestroy[(frameCount - 1) % 3].push_back(std::move(visual.magazine));
     }
+    if (visual.bolt)
+    {
+        scene_manager.getCurrentScene()->removeObject(visual.bolt->getId());
+        pendingDestroy[(frameCount - 1) % 3].push_back(std::move(visual.bolt));
+    }
     if (visual.weapon)
     {
         scene_manager.getCurrentScene()->removeObject(visual.weapon->getId());
@@ -2239,6 +2366,11 @@ void ClientApp::setRemotePlayerWeapon(RemotePlayerVisual& visual,
         scene_manager.getCurrentScene()->removeObject(visual.magazine->getId());
         pendingDestroy[(frameCount - 1) % 3].push_back(std::move(visual.magazine));
     }
+    if (visual.bolt)
+    {
+        scene_manager.getCurrentScene()->removeObject(visual.bolt->getId());
+        pendingDestroy[(frameCount - 1) % 3].push_back(std::move(visual.bolt));
+    }
     visual.weaponType = weapon;
     const auto& profile = gamemode::getWeaponProfile(weapon);
     const std::string modelBase = nx3d::projectAssetPath("weapons/" + weapon);
@@ -2255,6 +2387,13 @@ void ClientApp::setRemotePlayerWeapon(RemotePlayerVisual& visual,
             descriptorPool, descriptorSetLayout,
             blt::ObjectData({}, 0.0f, position, default_size));
     scene_manager.getCurrentScene()->addObject(visual.magazine);
+    visual.bolt = std::make_shared<vk::OBJModel>(
+            renderer.getDevice(), renderer.getPhysicalDevice(),
+            renderer.getCommandPool(), renderer.getGraphicsQueue(),
+            modelBase + "_bolt.obj", profile.mtl_path,
+            descriptorPool, descriptorSetLayout,
+            blt::ObjectData({}, 0.0f, position, default_size));
+    scene_manager.getCurrentScene()->addObject(visual.bolt);
 }
 
 void ClientApp::animatePlayerDeath(uint64_t playerId)
@@ -2329,6 +2468,8 @@ void ClientApp::syncRemotePlayerTransforms(float deltaTime)
             motion.action = event.state;
             motion.actionDuration = std::max(0.01f, event.duration);
             motion.actionRemaining = motion.actionDuration;
+            if (event.state == "shooting")
+                motion.shotElapsed = 0.0f;
         }
         else if (event.state == "equipped")
         {
@@ -2499,6 +2640,7 @@ void ClientApp::syncRemotePlayerTransforms(float deltaTime)
             motion.stride += motion.speed * dt * 7.0f;
             motion.hitTime = std::max(0.0f, motion.hitTime - dt);
             motion.actionRemaining = std::max(0.0f, motion.actionRemaining - dt);
+            motion.shotElapsed += dt;
             const float bobScale = motion.locomotion == "running" ||
                                            motion.locomotion == "sneaking" ? 1.5f : 0.9f;
             const float bob = std::sin(motion.stride * 2.0f) * bobScale * motion.speed +
@@ -2507,8 +2649,9 @@ void ClientApp::syncRemotePlayerTransforms(float deltaTime)
             pose = glm::rotate(pose, motion.facing, glm::vec3(0.0f, 1.0f, 0.0f));
             const float actionProgress = motion.actionDuration > 0.0f
                     ? 1.0f - motion.actionRemaining / motion.actionDuration : 1.0f;
-            const float actionPose = motion.actionRemaining > 0.0f
-                    ? std::sin(actionProgress * 3.14159265f) : 0.0f;
+            const float actionPose = motion.actionRemaining <= 0.0f ? 0.0f
+                    : motion.action == "reloading" ? gun::reloadPose(actionProgress)
+                                                   : std::sin(actionProgress * 3.14159265f);
             if (motion.action == "reloading")
                 pose = glm::translate(pose, glm::vec3(0.0f, -2.0f * actionPose, 0.0f));
             else if (motion.action == "shooting")
@@ -2567,6 +2710,11 @@ void ClientApp::syncRemotePlayerTransforms(float deltaTime)
                                           glm::vec3(0.0f, 0.0f, 1.0f));
                     gunPose = glm::rotate(gunPose, 3.14159265f,
                                           glm::vec3(0.0f, 1.0f, 0.0f));
+                    // The gun now points along +Z: push it back and lift the
+                    // muzzle as each shot kicks.
+                    const float kick = gun::shotKick(motion.shotElapsed);
+                    gunPose = glm::translate(gunPose, glm::vec3(0.0f, 0.0f, -1.5f * kick));
+                    gunPose = glm::rotate(gunPose, -0.15f * kick, glm::vec3(1.0f, 0.0f, 0.0f));
                 }
                 else
                 {
@@ -2586,6 +2734,15 @@ void ClientApp::syncRemotePlayerTransforms(float deltaTime)
                                             ? gun::magazineTravel(actionProgress) : 0.0f),
                                     0.0f));
                     it->second.magazine->setModel(magazinePose);
+                }
+                if (it->second.bolt)
+                {
+                    const auto action = gun::weaponAction(it->second.weaponType);
+                    const float travel = std::max(
+                            gun::shotBoltTravel(action, motion.shotElapsed),
+                            reloading ? gun::reloadBoltTravel(actionProgress) : 0.0f);
+                    it->second.bolt->setModel(glm::translate(
+                            gunPose, glm::vec3(0.0f, 0.0f, -action.boltTravel * travel)));
                 }
             }
             if (it->second.heldItem)

@@ -54,6 +54,15 @@ file(GLOB_RECURSE NX3D_CLIENT_SOURCES CONFIGURE_DEPENDS
         "${CMAKE_CURRENT_SOURCE_DIR}/*.cc")
 list(FILTER NX3D_CLIENT_SOURCES EXCLUDE REGEX "^${CMAKE_CURRENT_SOURCE_DIR}/build/")
 
+# Single player runs the game server in-process. Compile its sources here
+# rather than linking a library so they share the client's PROJECT_ROOT.
+set(_nx3d_server_dir "${CMAKE_CURRENT_SOURCE_DIR}/../server")
+file(GLOB_RECURSE NX3D_EMBEDDED_SERVER_SOURCES CONFIGURE_DEPENDS "${_nx3d_server_dir}/*.cc")
+list(FILTER NX3D_EMBEDDED_SERVER_SOURCES EXCLUDE REGEX "^${_nx3d_server_dir}/build/")
+list(REMOVE_ITEM NX3D_EMBEDDED_SERVER_SOURCES
+        "${_nx3d_server_dir}/server.cc" "${_nx3d_server_dir}/tls_identity.cc")
+list(APPEND NX3D_CLIENT_SOURCES ${NX3D_EMBEDDED_SERVER_SOURCES})
+
 add_executable(nx_3D_client ${NX3D_CLIENT_SOURCES})
 # Packages that install the assets elsewhere point the binary at them here.
 set(NX3D_DATA_DIR "" CACHE STRING "Runtime directory containing assets/ and spear/ (default: the source tree)")

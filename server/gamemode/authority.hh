@@ -5,6 +5,8 @@
 #include <shared/bullet_hole.hh>
 #include <shared/gamemode.hh>
 
+#include <glm/vec3.hpp>
+
 #include <chrono>
 #include <cstdint>
 #include <deque>
@@ -43,6 +45,11 @@ public:
               const nexilis::Vector3f& direction, uint8_t slot, uint8_t action,
               const std::string& weapon, const std::function<void()>& onAcceptedShot = {});
     void reconcile(const nexilis::server::Room& room);
+    /// Whether map geometry leaves the segment between two points clear.
+    bool lineOfSight(const glm::vec3& from, const glm::vec3& to);
+    /// Rounds loaded in a player's weapon, or -1 when the weapon has no
+    /// tracked state yet (it starts with a full magazine).
+    int magazine(uint64_t playerId, uint8_t slot, const std::string& weapon);
     void sendBulletHoles(nexilis::server::Room& room, uint64_t playerId);
     void resetBulletHoles(nexilis::server::Room& room);
 

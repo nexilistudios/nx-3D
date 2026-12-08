@@ -46,7 +46,8 @@ int main()
                     "Magazine starts detached");
             for (int frame = 0; frame < fps; ++frame)
                 motion.update(1.0f / fps, {}, true);
-            require(motion.reload_offset.y < -0.23f && motion.reload_tilt < -17.0f,
+            require(motion.reload_offset.y < -0.11f && motion.reload_tilt < -23.0f &&
+                            motion.reload_pitch > 9.0f,
                     "Reload pose does not lower and tilt the gun");
             require(motion.magazineOffset() > 0.99f,
                     "Reload does not pull the magazine out");
@@ -57,6 +58,47 @@ int main()
                             motion.reload_tilt == 0.0f && motion.magazineOffset() == 0.0f,
                     "Reload animation does not settle when reloading finishes");
         }
+        {
+            // A shot cycles the action once and pushes the gun back.
+            WeaponMotion motion;
+            motion.action = nx3d::client::gun::weaponAction("ak47");
+            motion.fire(0.1f);
+            require(motion.kickback > 0.0f && motion.recoil > 0.0f, "Shot does not kick the gun");
+            motion.update(motion.action.cycleSeconds * 0.3f, {}, true);
+            require(std::abs(motion.boltOffset() - motion.action.boltTravel) < 0.001f,
+                    "Bolt does not reach full travel during the cycle");
+            motion.update(1.0f, {}, true);
+            require(motion.boltOffset() == 0.0f && motion.cycle_elapsed < 0.0f &&
+                            motion.kickback < 0.001f,
+                    "Shot cycle does not return the bolt");
+
+            // A pump waits before it is worked.
+            motion.action = nx3d::client::gun::weaponAction("shotgun");
+            motion.fire(0.1f);
+            motion.update(motion.action.cycleDelay * 0.5f, {}, true);
+            require(motion.boltOffset() == 0.0f, "Pump moves before its delay");
+            motion.update(motion.action.cycleDelay * 0.5f + motion.action.cycleSeconds * 0.3f,
+                          {}, true);
+            require(motion.boltOffset() > motion.action.boltTravel * 0.95f,
+                    "Pump is not worked after a shot");
+
+            // Reload racks the bolt only after the magazine has seated.
+            motion = {};
+            motion.startReload(1.0f);
+            bool rackedEarly = false;
+            float rack = 0.0f;
+            for (int frame = 0; frame < 100; ++frame)
+            {
+                motion.update(0.01f, {}, true);
+                const float progress = (frame + 1) * 0.01f;
+                if (progress < 0.84f && motion.boltOffset() > 0.0f)
+                    rackedEarly = true;
+                rack = std::max(rack, motion.boltOffset());
+            }
+            require(!rackedEarly && rack > motion.action.boltTravel * 0.9f,
+                    "Reload does not rack the bolt after seating the magazine");
+        }
+
         WeaponMotion motion;
         motion.update(1.0f / 60.0f, {nx3d::kWalkSpeed, 0.0f, 0.0f}, false);
         motion.update(1.0f / 60.0f, {100000.0f, 0.0f, 0.0f}, true);

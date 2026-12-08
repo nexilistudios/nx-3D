@@ -1,6 +1,6 @@
 [submodule "spear"]
 	path = spear
-	url = https://github.com/NeuronActivation/spear.git
+	url = https://github.com/anteroul/spear.git
 [submodule "nexilis"]
 	path = nexilis
 	url = https://github.com/nexilistudios/nexilis.git

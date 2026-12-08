@@ -84,7 +84,7 @@ jobs:
       # The smoke visibility test uses Spear headers in server-only builds.
       - uses: actions/checkout@v4
         with:
-          repository: NeuronActivation/spear
+          repository: anteroul/spear
           ref: ${{ steps.submodules.outputs.spear }}
           path: spear
           persist-credentials: false
@@ -132,7 +132,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          repository: NeuronActivation/spear
+          repository: anteroul/spear
           ref: ${{ steps.submodules.outputs.spear }}
           path: spear
           persist-credentials: false
@@ -237,7 +237,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          repository: NeuronActivation/spear
+          repository: anteroul/spear
           ref: ${{ steps.submodules.outputs.spear }}
           path: spear
           persist-credentials: false

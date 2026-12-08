@@ -56,17 +56,19 @@ void validateReloadParts(const std::string& name)
 {
     const auto directory = std::filesystem::path(PROJECT_ROOT) / "assets" / "weapons";
     const auto material = (directory / (name + ".mtl")).string();
-    spear::OBJLoader complete, body, magazine;
+    spear::OBJLoader complete, body, magazine, bolt;
     require(complete.load((directory / (name + ".obj")).string(), material, false),
             "Complete gun OBJ did not load");
     require(body.load((directory / (name + "_body.obj")).string(), material, false),
             "Gun body OBJ did not load");
     require(magazine.load((directory / (name + "_magazine.obj")).string(), material, false),
             "Magazine OBJ did not load");
-    require(!body.getFaces().empty() && !magazine.getFaces().empty() &&
-                    body.getFaces().size() + magazine.getFaces().size() ==
+    require(bolt.load((directory / (name + "_bolt.obj")).string(), material, false),
+            "Bolt OBJ did not load");
+    require(!body.getFaces().empty() && !magazine.getFaces().empty() && !bolt.getFaces().empty() &&
+                    body.getFaces().size() + magazine.getFaces().size() + bolt.getFaces().size() ==
                             complete.getFaces().size(),
-            "Gun body and magazine do not reconstruct the complete gun");
+            "Gun body, magazine, and bolt do not reconstruct the complete gun");
 }
 } // namespace
 
