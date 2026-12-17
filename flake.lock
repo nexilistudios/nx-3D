@@ -3,17 +3,17 @@
     "nexilis": {
       "flake": false,
       "locked": {
-        "lastModified": 1796133008,
-        "narHash": "sha256-PAaVbHzP86vFfVLXObBzUvlHwwM0Xi5Xvk+0nuOHoe0=",
+        "lastModified": 1797519097,
+        "narHash": "sha256-pCjNrZDX5vjSOmeHPS5lthvkih/BFOVkQe30lGkntgI=",
         "owner": "nexilistudios",
         "repo": "nexilis",
-        "rev": "5169c6cb57b5e39c5a5df13409e0a6371292d602",
+        "rev": "c22b4fa8601edb633ff1d33c7cc1d3a98544c9d1",
         "type": "github"
       },
       "original": {
         "owner": "nexilistudios",
         "repo": "nexilis",
-        "rev": "5169c6cb57b5e39c5a5df13409e0a6371292d602",
+        "rev": "c22b4fa8601edb633ff1d33c7cc1d3a98544c9d1",
         "type": "github"
       }
     },
@@ -43,17 +43,17 @@
     "spear": {
       "flake": false,
       "locked": {
-        "lastModified": 1796411182,
-        "narHash": "sha256-DSSnjAIMcDruXkWyOm/WXNWcIOtXqAdXTvZ85gIhLnQ=",
+        "lastModified": 1796490349,
+        "narHash": "sha256-gbAy3TQzyjUhyRxclOdrtOGXupny1nFvKXv8Ll3UAnI=",
         "owner": "NeuronActivation",
         "repo": "spear",
-        "rev": "2ca1a5dc7f949617b605092e1e82cd5db53fcb37",
+        "rev": "91ba1a2904551643a8b029b2ee46d7192d99bbfa",
         "type": "github"
       },
       "original": {
         "owner": "NeuronActivation",
         "repo": "spear",
-        "rev": "2ca1a5dc7f949617b605092e1e82cd5db53fcb37",
+        "rev": "91ba1a2904551643a8b029b2ee46d7192d99bbfa",
         "type": "github"
       }
     }

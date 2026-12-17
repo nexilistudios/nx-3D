@@ -9,6 +9,16 @@
 
 namespace nx3d::server
 {
+inline void broadcastKillFeed(nexilis::server::Room& room, const nexilis::server::User* killer,
+                              const nexilis::server::User& victim, std::string_view weapon,
+                              bool headshot = false)
+{
+    const kill_feed::Entry entry{killer ? killer->getId() : 0, victim.getId(),
+                                 killer ? killer->getUsername() : std::string{},
+                                 victim.getUsername(), std::string(weapon), headshot};
+    room.broadcastToAll(roomEvent(room.getId(), kill_feed::kEvent, kill_feed::encode(entry)));
+}
+
 inline bool applyCombatDamage(nexilis::server::Room& room, nexilis::server::User* killer,
                               nexilis::server::User& victim, float damage,
                               std::string_view weapon, bool headshot = false)
@@ -24,12 +34,7 @@ inline bool applyCombatDamage(nexilis::server::Room& room, nexilis::server::User
             {{"target_id", victimId}, {"damage", static_cast<double>(damage)},
              {"new_health", static_cast<double>(room.getPlayerHealth(victimId))}}, 0));
     if (killed)
-    {
-        const kill_feed::Entry entry{killer ? killer->getId() : 0, victimId,
-                                    killer ? killer->getUsername() : std::string{},
-                                    victim.getUsername(), std::string(weapon), headshot};
-        room.broadcastToAll(roomEvent(room.getId(), kill_feed::kEvent, kill_feed::encode(entry)));
-    }
+        broadcastKillFeed(room, killer, victim, weapon, headshot);
     return killed;
 }
 } // namespace nx3d::server

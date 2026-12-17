@@ -134,25 +134,41 @@ void GameModeRegistry::assignRoom(nexilis::server::Room& room, nx3d::GameMode ga
                                  {
         auto r = nexilis::server::RoomStorage::getRoomById(roomId);
         return r && (modePtr->matchStart().active() || authorityPtr->move(*r, id, input, yaw)); });
-    room.setShotHandler([authorityPtr, modePtr, roomId](uint64_t id,
-                                                        const nexilis::Vector3f& direction,
-                                                        uint8_t slot, uint8_t action)
+    room.setShotHandler([authorityPtr, modePtr](nexilis::server::Room& r, uint64_t id,
+                                                const nexilis::Vector3f& origin,
+                                                const nexilis::Vector3f& direction,
+                                                uint8_t slot, uint8_t action)
                                 -> std::optional<nexilis::server::Room::ShotHit>
-                        {
+                         {
         if (modePtr->matchStart().active())
             return std::nullopt;
-        if (auto r = nexilis::server::RoomStorage::getRoomById(roomId))
-        {
-            const auto weapon = modePtr->weaponForSlot(id, slot);
-            authorityPtr->fire(*r, id, direction, slot, action, weapon,
-                               [modePtr, id, weapon]() { modePtr->onAcceptedShot(id, weapon); });
-        }
-        // Authority applies damage and reports the weapon and headshot from the hit.
-        return std::nullopt; });
+        const auto weapon = modePtr->weaponForSlot(id, slot);
+        // Return the server-resolved hit so Nexilis validates the target,
+        // applies its combat and occlusion gates, and deals the damage.
+        return authorityPtr->fire(r, id, origin, direction, slot, action, weapon,
+                                  [modePtr, id, weapon]() { modePtr->onAcceptedShot(id, weapon); });
+    });
+    // Nexilis consults this gate after the shot handler resolves a hit. The
+    // ray starts at the shooter's server-owned position, never at the client.
+    room.setRaycastHandler([authorityPtr](nexilis::server::Room&, uint64_t,
+                                          const nexilis::Vector3f& origin,
+                                          const nexilis::Vector3f& direction,
+                                          uint64_t targetId)
+                           { return authorityPtr->hasLineOfSight(origin, direction, targetId); });
 
     room.setDeathHandler([modePtr, authorityPtr](nexilis::server::Room& r,
                                                  uint64_t killerId, uint64_t victimId)
                          {
+        // Nexilis applies direct bullet damage itself, so the kill feed is
+        // announced here using the weapon and hit zone recorded by the shot.
+        if (auto context = authorityPtr->takeKillContext(killerId, victimId))
+        {
+            auto killer = nexilis::server::ClientStorage::getClientById(killerId);
+            auto victim = nexilis::server::ClientStorage::getClientById(victimId);
+            if (killer && victim)
+                nx3d::server::broadcastKillFeed(r, killer.get(), *victim, context->weapon,
+                                                context->headshot);
+        }
         modePtr->onPlayerDeath(r, killerId, victimId);
         if (killerId == victimId)
             authorityPtr->refill(victimId);

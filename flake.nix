@@ -8,11 +8,11 @@
     # GitHub archives carry no submodules, so the flake fetches them itself.
     # After bumping a submodule, update its rev here and run `nix flake lock`.
     nexilis = {
-      url = "github:nexilistudios/nexilis/5169c6cb57b5e39c5a5df13409e0a6371292d602";
+      url = "github:nexilistudios/nexilis/c22b4fa8601edb633ff1d33c7cc1d3a98544c9d1";
       flake = false;
     };
     spear = {
-      url = "github:NeuronActivation/spear/2ca1a5dc7f949617b605092e1e82cd5db53fcb37";
+      url = "github:NeuronActivation/spear/91ba1a2904551643a8b029b2ee46d7192d99bbfa";
       flake = false;
     };
   };

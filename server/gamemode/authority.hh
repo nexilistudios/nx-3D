@@ -10,6 +10,7 @@
 #include <deque>
 #include <functional>
 #include <mutex>
+#include <optional>
 #include <random>
 #include <string>
 #include <unordered_map>
@@ -39,9 +40,27 @@ public:
     bool equipWeapon(nexilis::server::Room& room, uint64_t playerId,
                      const std::string& weapon);
     void refill(uint64_t playerId);
-    void fire(nexilis::server::Room& room, uint64_t shooterId,
-              const nexilis::Vector3f& direction, uint8_t slot, uint8_t action,
-              const std::string& weapon, const std::function<void()>& onAcceptedShot = {});
+    /// Validate a weapon action and resolve its hit from server-owned state.
+    /// The origin comes from Nexilis' server-owned shooter position. Damage is
+    /// applied by Nexilis so its combat and occlusion gates cannot be bypassed.
+    std::optional<nexilis::server::Room::ShotHit> fire(
+            nexilis::server::Room& room, uint64_t shooterId,
+            const nexilis::Vector3f& origin, const nexilis::Vector3f& direction,
+            uint8_t slot, uint8_t action, const std::string& weapon,
+            const std::function<void()>& onAcceptedShot = {});
+    /// True when the ray from the server-owned origin reaches the target
+    /// without crossing server-owned map geometry.
+    bool hasLineOfSight(const nexilis::Vector3f& origin,
+                        const nexilis::Vector3f& direction, uint64_t targetId);
+    /// Weapon and headshot details for a shot that killed a player. Consumed
+    /// by the room death handler to announce the kill feed.
+    struct KillContext
+    {
+        uint64_t victimId = 0;
+        std::string weapon;
+        bool headshot = false;
+    };
+    std::optional<KillContext> takeKillContext(uint64_t shooterId, uint64_t victimId);
     void reconcile(const nexilis::server::Room& room);
     void sendBulletHoles(nexilis::server::Room& room, uint64_t playerId);
     void resetBulletHoles(nexilis::server::Room& room);
@@ -90,6 +109,7 @@ private:
     uint64_t m_spawnCounter = 0;
     std::mt19937 m_spawnRandom{std::random_device{}()};
     std::unordered_map<uint64_t, std::size_t> m_lastGunGameSpawn;
+    std::unordered_map<uint64_t, KillContext> m_pendingKills;
 };
 
 } // namespace nx3d::server::gamemode

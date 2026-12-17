@@ -99,6 +99,17 @@ target_include_directories(player_hit_test PRIVATE ..)
 target_link_libraries(player_hit_test PRIVATE glm::glm)
 add_test(NAME player_hit COMMAND player_hit_test)
 
+add_executable(shoot_authority_test shoot_authority_test.cc
+    ../server/gamemode/authority.cc
+    ../server/gamemode/deathmatch_mode.cc
+    ../server/gamemode/gungame_mode.cc
+    ../server/gamemode/bomb_mode.cc
+    ../server/gamemode/game_mode_registry.cc)
+target_include_directories(shoot_authority_test PRIVATE .. ${BULLET_INCLUDE_DIRS})
+target_compile_definitions(shoot_authority_test PRIVATE PROJECT_ROOT="${CMAKE_SOURCE_DIR}")
+target_link_libraries(shoot_authority_test PRIVATE Nexilis::nexilis Boost::json ${BULLET_LIBRARIES} glm::glm)
+add_test(NAME shoot_authority COMMAND shoot_authority_test)
+
 add_executable(network_ports_test network_ports_test.cc)
 target_include_directories(network_ports_test PRIVATE ..)
 target_link_libraries(network_ports_test PRIVATE Nexilis::nexilis)
