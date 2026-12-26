@@ -1086,25 +1086,34 @@ void Ui::selectSettingsRow(int row)
         : glm::vec2(-0.65f, 0.455f - row * 0.10f));
 }
 
-void Ui::showSettings(const std::array<std::string, kSettingsRowCount>& values, int selectedRow)
+void Ui::showSettings(const std::array<std::string, kSettingsRowCount>& values, int selectedRow,
+                      bool capturingKey, bool keyRejected)
 {
     static constexpr std::array<const char*, kSettingsRowCount> labels{{
             "Resolution", "Display mode", "Field of view", "Sound volume",
-            "FPS limit", "Smoke detail", "Mouse sensitivity", "Show FPS", "Voicepack", "Crosshair"}};
+            "FPS limit", "Smoke detail", "Mouse sensitivity", "Show FPS", "Voicepack",
+            "Second shoot key", "Crosshair"}};
     if (settingsTitle.getString() != "SETTINGS")
     {
         settingsLayout(false);
         settingsTitle.setString("SETTINGS");
     }
-    if (settingsHint.getString() != "UP/DOWN: Select   LEFT/RIGHT: Change   ESC: Back")
-        settingsHint.setString("UP/DOWN: Select   LEFT/RIGHT: Change   ESC: Back");
+    const std::string hint = capturingKey
+        ? (keyRejected
+            ? "Reserved key   BACKSPACE: None   ESC: Cancel"
+            : "Press a key   BACKSPACE: None   ESC: Cancel")
+        : "UP/DOWN: Select   LEFT/RIGHT: Change   ENTER: Rebind   ESC: Back";
+    if (settingsHint.getString() != hint) settingsHint.setString(hint);
     if (settingsBack.getString() != "[ BACK ]") settingsBack.setString("[ BACK ]");
     for (int i = 0; i < kSettingsRowCount; ++i)
     {
         if (settingsRows[i]->getString() != labels[i]) settingsRows[i]->setString(labels[i]);
         if (settingsValues[i]->getString() != values[i]) settingsValues[i]->setString(values[i]);
-        if (settingsLeftArrows[i]->getString() != "<") settingsLeftArrows[i]->setString("<");
-        if (settingsRightArrows[i]->getString() != ">") settingsRightArrows[i]->setString(">");
+        const bool hideArrows = capturingKey && i == selectedRow;
+        const char* left = hideArrows ? "" : "<";
+        const char* right = hideArrows ? "" : ">";
+        if (settingsLeftArrows[i]->getString() != left) settingsLeftArrows[i]->setString(left);
+        if (settingsRightArrows[i]->getString() != right) settingsRightArrows[i]->setString(right);
     }
     selectSettingsRow(selectedRow);
 }

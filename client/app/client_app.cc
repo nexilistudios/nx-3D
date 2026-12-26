@@ -60,6 +60,12 @@ constexpr std::array<int, 6> kFpsCaps{{0, 30, 60, 120, 144, 240}};
 constexpr float kMovementSendInterval = 1.0f / nx3d::kAuthorityTickRate;
 constexpr std::array<const char*, 5> kPlayerParts{{
         "torso", "left_arm", "right_arm", "left_leg", "right_leg"}};
+constexpr int kSecondShootSettingsRow = 9;
+std::optional<KeyAction> keyActionAtSettingsRow(int row)
+{
+    if (row == kSecondShootSettingsRow) return KeyAction::secondaryFire;
+    return std::nullopt;
+}
 
 glm::mat4 rotateLimb(const glm::mat4& root, const glm::vec3& pivot, float angle)
 {
@@ -278,6 +284,8 @@ ClientApp::ClientApp(const std::string& initialServerAddress, const std::string&
 
     eventHandler.handleInput(SDLK_P, [this]()
                              {
+        if (currentState == State::Game && !chatActive && keyBindings.isBoundTo(SDLK_P))
+            return;
         if (currentState == State::Game && ready && client_api.clientInRoom())
         {
             auto cam_pos = camera.getPosition();
@@ -314,6 +322,16 @@ ClientApp::ClientApp(const std::string& initialServerAddress, const std::string&
     eventHandler.registerCallback(SDL_EVENT_KEY_DOWN,
                                   [this](const SDL_Event& event)
                                   {
+                                      if (currentState == State::Game && game_mode && !isMatchStarting() &&
+                                          !event.key.repeat &&
+                                          keyBindings.matches(KeyAction::secondaryFire, event.key.key))
+                                      {
+                                          SDL_Event mouse{};
+                                          mouse.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+                                          mouse.button.button = SDL_BUTTON_LEFT;
+                                          game_mode->handleMouseButtonDown(*this, mouse);
+                                          return;
+                                      }
                                       if (currentState == State::Game && game_mode &&
                                           (!isMatchStarting() || event.key.key == SDLK_TAB))
                                           game_mode->handleKeyDown(*this, event);
@@ -322,6 +340,15 @@ ClientApp::ClientApp(const std::string& initialServerAddress, const std::string&
     eventHandler.registerCallback(SDL_EVENT_KEY_UP,
                                   [this](const SDL_Event& event)
                                   {
+                                      if (currentState == State::Game && game_mode &&
+                                          keyBindings.matches(KeyAction::secondaryFire, event.key.key))
+                                      {
+                                          SDL_Event mouse{};
+                                          mouse.type = SDL_EVENT_MOUSE_BUTTON_UP;
+                                          mouse.button.button = SDL_BUTTON_LEFT;
+                                          game_mode->handleMouseButtonUp(*this, mouse);
+                                          return;
+                                      }
                                       if (currentState == State::Game && game_mode)
                                           game_mode->handleKeyUp(*this, event);
                                   });
@@ -726,6 +753,8 @@ void ClientApp::pauseGame()
             release.type = SDL_EVENT_MOUSE_BUTTON_UP;
             release.button.button = SDL_BUTTON_RIGHT;
             game_mode->handleMouseButtonUp(*this, release);
+            release.button.button = SDL_BUTTON_LEFT;
+            game_mode->handleMouseButtonUp(*this, release);
         }
         currentState = State::Paused;
         eventHandler.clearMovementKeys();
@@ -771,6 +800,8 @@ void ClientApp::openSettings()
     currentState = State::Settings;
     crosshairEditor = false;
     crosshairDraggingRow = -1;
+    rebindingKeyAction.reset();
+    keyBindRejected = false;
     ui->pauseTitle.setString("");
     ui->pauseTeamTitle.setString("");
     ui->pauseCTText.setString("");
@@ -784,6 +815,8 @@ void ClientApp::openSettings()
 void ClientApp::closeSettings()
 {
     if (currentState != State::Settings) return;
+    rebindingKeyAction.reset();
+    keyBindRejected = false;
     if (crosshairEditor)
     {
         crosshairEditor = false;
@@ -845,6 +878,9 @@ void ClientApp::refreshSettings()
     }
     const auto& resolution = kResolutions[resolutionIndex];
     const int cap = kFpsCaps[fpsCapIndex];
+    std::string shootKeyLabel = keyBindingLabel(keyBindings[KeyAction::secondaryFire]);
+    if (rebindingKeyAction)
+        shootKeyLabel = keyBindRejected ? "KEY IN USE" : "PRESS KEY";
     ui->showSettings({{
             std::to_string(resolution.x) + " x " + std::to_string(resolution.y),
             fullscreen ? "Fullscreen" : "Windowed",
@@ -855,8 +891,9 @@ void ClientApp::refreshSettings()
             std::to_string(static_cast<int>(std::lround(camera.getMouseSensitivity() * 100.0f))) + "%",
             showFps ? "On" : "Off",
             audio::kVoicePacks[voicePackIndex].name,
+            shootKeyLabel,
             "[ EDIT ]"
-    }}, settingsRow);
+    }}, settingsRow, rebindingKeyAction.has_value(), keyBindRejected);
 }
 
 void ClientApp::changeSetting(int row, int direction)
@@ -909,6 +946,10 @@ void ClientApp::changeSetting(int row, int direction)
         break;
     }
     case 9:
+        setKeyBinding(keyBindings, KeyAction::secondaryFire,
+                      keyBindings.isBound(KeyAction::secondaryFire) ? kNoKey : kDefaultSecondaryFireKey);
+        break;
+    case 10:
         crosshairEditor = true;
         crosshairDraggingRow = -1;
         ui->hideSettings();
@@ -1003,6 +1044,7 @@ void ClientApp::loadSettings()
             if (voicePackId == audio::kVoicePacks[i].id)
                 voicePackIndex = i;
     readCrosshairSettings(file, crosshairSettings);
+    readKeyBindings(file, keyBindings);
     const auto& size = kResolutions[resolutionIndex];
     SDL_SetWindowSize(window.getSDLWindow(), size.x, size.y);
     fullscreen = full != 0 && SDL_SetWindowFullscreen(window.getSDLWindow(), true);
@@ -1020,6 +1062,7 @@ void ClientApp::saveSettings() const
          << graphicsDetail << ' ' << camera.getMouseSensitivity() << ' '
          << (showFps ? 1 : 0) << ' ' << audio::kVoicePacks[voicePackIndex].id << '\n';
     writeCrosshairSettings(file, crosshairSettings);
+    writeKeyBindings(file, keyBindings);
 }
 
 void ClientApp::openBuyMenu()
@@ -1805,6 +1848,29 @@ void ClientApp::run()
                 }
                 else if (event.type == SDL_EVENT_KEY_DOWN)
                 {
+                    if (rebindingKeyAction)
+                    {
+                        if (event.key.repeat) continue;
+                        keyBindRejected = false;
+                        const SDL_Keycode key = event.key.key;
+                        if (key == SDLK_ESCAPE)
+                            rebindingKeyAction.reset();
+                        else if (key == SDLK_BACKSPACE || key == SDLK_DELETE)
+                        {
+                            setKeyBinding(keyBindings, *rebindingKeyAction, kNoKey);
+                            rebindingKeyAction.reset();
+                            saveSettings();
+                        }
+                        else if (setKeyBinding(keyBindings, *rebindingKeyAction, key))
+                        {
+                            rebindingKeyAction.reset();
+                            saveSettings();
+                        }
+                        else
+                            keyBindRejected = true;
+                        refreshSettings();
+                        continue;
+                    }
                     if ((event.key.key == SDLK_ESCAPE || event.key.key == SDLK_BACKSPACE) && !event.key.repeat)
                     {
                         closeSettings();
@@ -1822,12 +1888,23 @@ void ClientApp::run()
                     {
                         const int direction = event.key.key == SDLK_LEFT ? -1 : 1;
                         if (crosshairEditor) changeCrosshairSetting(row, direction);
+                        else if (event.key.key == SDLK_RETURN)
+                        {
+                            if (auto action = keyActionAtSettingsRow(row))
+                            {
+                                rebindingKeyAction = action;
+                                keyBindRejected = false;
+                            }
+                            else changeSetting(row, direction);
+                        }
                         else if (!event.key.repeat) changeSetting(row, direction);
                     }
                     refreshSettings();
                 }
                 else if (event.type == SDL_EVENT_MOUSE_BUTTON_UP && event.button.button == SDL_BUTTON_LEFT)
                     crosshairDraggingRow = -1;
+                else if (rebindingKeyAction)
+                    continue;
                 else if (event.type == SDL_EVENT_MOUSE_MOTION ||
                          (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button == SDL_BUTTON_LEFT))
                 {
@@ -1859,7 +1936,20 @@ void ClientApp::run()
                         else
                         {
                             settingsRow = row;
-                            if (click) changeSetting(row, row == 9 ? 1 : ui->settingsDirectionAt(x));
+                            if (click)
+                            {
+                                const int direction = ui->settingsDirectionAt(x);
+                                if (auto action = keyActionAtSettingsRow(row))
+                                {
+                                    if (direction < 0) changeSetting(row, direction);
+                                    else if (direction > 0)
+                                    {
+                                        rebindingKeyAction = action;
+                                        keyBindRejected = false;
+                                    }
+                                }
+                                else changeSetting(row, direction);
+                            }
                         }
                         refreshSettings();
                     }

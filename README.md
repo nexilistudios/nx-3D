@@ -205,6 +205,7 @@ clients load the chosen room's map automatically. Use `--map-preview` or
 | Crouch slowly without footsteps      | Hold Ctrl                                                 |
 | Walk slowly without footsteps        | Hold Shift                                                |
 | Fire                                 | Hold left mouse button                                    |
+| Fire (optional second key)           | K when enabled in Settings; remappable or Off              |
 | Reload                               | R                                                         |
 | Equip primary, secondary, knife      | 1, 2, 3                                                   |
 | Cycle owned utility (HE, smoke, kit) | 4; 5 while carrying the bomb                              |
@@ -248,6 +249,8 @@ Changes apply immediately and save automatically. Escape returns to Settings;
 Restore defaults resets only the crosshair.
 
 The pause menu Settings screen has a Voicepack option. DEFAULT uses the original victory announcements and damage grunt; ALTERNATIVE uses a different voice and wording. The choice is saved with the other client settings, and changing it plays a preview. Each pack has `terrorists_win.wav`, `counter_terrorists_win.wav`, `hurt.wav`, `bomb_planted.wav`, and `bomb_defused.wav` in `assets/sounds/voicepacks/<pack id>/`. To add a pack, create those five files and add its id and display name to `client/audio/voice_pack.hh`. New voice cues can be added to that file and played through `ClientApp::playVoiceCue`.
+
+The pause menu Settings screen also has a **Second shoot key** option, off by default. Left or Right toggles it on with `K` as the default key, and off clears the binding. Press Enter or click the value/right arrow to bind a different key; Backspace or Delete while binding clears the key, and Escape cancels without changing it. Keys used for movement, menus, and other gameplay actions cannot be bound; a bound key takes priority over the debug `P` object spawn. The binding is saved with the other client settings in `settings.txt` and is defined in `client/app/key_bindings.hh` so further remappable actions can be added to `KeyAction`.
 
 Weapons render in camera space to avoid shaking from world-coordinate rounding. Their default pose sits toward the lower right at an angled FPS stance. `client/gun/weapon_motion.hh` controls the subtle walking cadence, time-based recoil recovery, and reload motion; vertical movement, small ground-contact jitter, and respawn teleports do not drive the bob animation. G drops the current weapon just ahead of the player. Press F near a dropped weapon to equip it; the server checks pickup distance and removes the item when equipped.
 

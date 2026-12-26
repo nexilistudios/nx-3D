@@ -34,7 +34,7 @@ struct PlayerNameplate
 class Ui
 {
 public:
-    static constexpr int kSettingsRowCount = 10;
+    static constexpr int kSettingsRowCount = 11;
     static constexpr int kCrosshairRowCount = 15;
     enum class BuyStyle { List, Radial, Cs2 };
     explicit Ui(VkDevice device,
@@ -96,7 +96,8 @@ public:
     void renderPauseOverlay(spear::ui::RenderContext ctx, bool quitHovered,
                             bool ctHovered, bool tHovered, bool settingsHovered);
     void renderSettingsOverlay(spear::ui::RenderContext ctx, int selectedRow);
-    void showSettings(const std::array<std::string, kSettingsRowCount>& values, int selectedRow);
+    void showSettings(const std::array<std::string, kSettingsRowCount>& values, int selectedRow,
+                      bool capturingKey = false, bool keyRejected = false);
     void showCrosshairSettings(const std::array<std::string, kCrosshairRowCount>& values,
                               const std::array<float, kCrosshairRowCount>& sliders,
                               int selectedRow, int background);

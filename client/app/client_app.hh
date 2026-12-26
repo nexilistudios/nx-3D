@@ -2,6 +2,7 @@
 #define NX3D_CLIENT_APP_CLIENT_APP_HH
 
 #include <client/gamemode/game_mode.hh>
+#include <client/app/key_bindings.hh>
 #include <nexilis/server/authentication_mode.hh>
 #include <client/audio/voice_pack.hh>
 #include <client/crosshair/crosshair.hh>
@@ -249,6 +250,9 @@ public:
     bool showFps = false;
     float fpsDisplayTimer = 0.0f;
     int fpsDisplayFrames = 0;
+    KeyBindings keyBindings;
+    std::optional<KeyAction> rebindingKeyAction;
+    bool keyBindRejected = false;
     nx3d::economy::Snapshot economyState;
     ui::Ui::BuyStyle buyStyle = ui::Ui::BuyStyle::List;
     std::string buyNotice;
